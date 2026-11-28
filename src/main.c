@@ -646,6 +646,7 @@ static int load(const char *url, const char *post, int add_history) {
   message("Parsing...");
   draw();
   if (ew_document_type == EW_CONTENT_TEXT) ew_parse_text_source(current);
+  else if (ew_document_type == EW_CONTENT_MARKDOWN) ew_parse_markdown_source(current);
   else if (ew_document_type == EW_CONTENT_IMAGE) {
     ew_images_load_document(current);
     ew_parse_image_source(current);

@@ -54,6 +54,7 @@ int ew_charset_parameter(const char *content_type);
 #define EW_CONTENT_TEXT 1
 #define EW_CONTENT_IMAGE 2
 #define EW_CONTENT_BINARY 3
+#define EW_CONTENT_MARKDOWN 4
 extern int ew_document_type;
 extern char ew_document_media[64];
 struct ew_run {
@@ -102,6 +103,7 @@ void ew_zero_far(void EW_FAR *dst, unsigned size);
 const char EW_FAR *ew_store_url(const char *url);
 void ew_parse_source(const char *base);
 void ew_parse_text_source(const char *base);
+void ew_parse_markdown_source(const char *base);
 int ew_anchor_y(const char *fragment);
 void ew_parse_image_source(const char *url);
 int32_t ew_fetch_document(const char *url, char *final_url, char *error,

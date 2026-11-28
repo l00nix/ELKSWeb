@@ -98,13 +98,27 @@ static int media_is(const char *value, const char *type) {
 static int content_type(const char *value) {
   if (media_is(value, "text/html") || media_is(value, "application/xhtml+xml"))
     return EW_CONTENT_HTML;
+  if (media_is(value, "text/markdown")) return EW_CONTENT_MARKDOWN;
   if (media_is(value, "text/plain")) return EW_CONTENT_TEXT;
   if (media_is(value, "image/gif") || media_is(value, "image/png") ||
       media_is(value, "image/jpeg")) return EW_CONTENT_IMAGE;
   return EW_CONTENT_BINARY;
 }
+/* HTTP queries and fragments are not part of the extension. */
+static int markdown_path(const char *path, int http)
+{
+  const char *ext = NULL, *p = path;
+  while (*p && (!http || (*p != '?' && *p != '#'))) {
+    if (*p == '/') ext = NULL;
+    if (*p == '.') ext = p;
+    p++;
+  }
+  return ext && ((p-ext == 3 && ci_prefix(ext, ".md")) ||
+                 (p-ext == 9 && ci_prefix(ext, ".markdown")));
+}
 static int file_type(const char *path) {
   const char *extension = strrchr(path, '.');
+  if (markdown_path(path, 0)) return EW_CONTENT_MARKDOWN;
   if (!extension) return EW_CONTENT_HTML;
   if (media_is(extension, ".txt") || media_is(extension, ".text"))
     return EW_CONTENT_TEXT;
@@ -406,6 +420,8 @@ static int32_t request(const char *url, char EW_FAR *out, uint32_t cap, char *lo
       int charset = ew_charset_parameter(p);
       response_charset = charset < 0 ? EW_CHARSET_UTF8 : charset;
       response_type = content_type(p);
+      if (response_type == EW_CONTENT_TEXT && markdown_path(path, 1))
+        response_type = EW_CONTENT_MARKDOWN;
       strncpy(response_media, p, sizeof(response_media) - 1);
       response_media[sizeof(response_media) - 1] = 0;
     }
@@ -540,7 +556,8 @@ static int32_t fetch(const char *url, char EW_FAR *out, uint32_t cap, char *fina
       }
       response_charset = EW_CHARSET_UTF8;
       strcpy(response_media, response_type == EW_CONTENT_TEXT ? "text/plain" :
-                               response_type == EW_CONTENT_IMAGE ? "image" : "text/html");
+                               response_type == EW_CONTENT_IMAGE ? "image" :
+                               response_type == EW_CONTENT_MARKDOWN ? "text/markdown" : "text/html");
       n = 0;
       while (n < cap - 1) {
         unsigned want, got, i;
