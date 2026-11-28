@@ -41,6 +41,10 @@ void ew_pixel(int x,int y,int color) {
   if(x<0 || x>=640 || y<0 || y>=200) { ++outside; return; }
   frame[y*640+x]=(unsigned char)color;
 }
+void ew_fillrect(int x,int y,int w,int h,int color) {
+  int col,row;
+  for(row=0;row<h;++row) for(col=0;col<w;++col) ew_pixel(x+col,y+row,color);
+}
 void pixels_prepare(unsigned width,unsigned height,int transparent) {
   unsigned x,y;
   struct ew_gif *g;
