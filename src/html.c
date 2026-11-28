@@ -46,6 +46,7 @@ static struct {
 } lists[12];
 static unsigned list_depth;
 static unsigned center_depth, line_first;
+static unsigned char body_align; /* 0=left, 1=center, 2=right */
 static void align_line(void);
 static char empty_field[1];
 static const char EW_FAR *parse_source;
@@ -221,7 +222,7 @@ static unsigned run_height(const struct ew_run EW_FAR *r) {
 static void align_line(void) {
   unsigned i;
   int left = EW_PAGE_WIDTH, right = 0, shift;
-  if (!center_depth || table.active)
+  if ((!center_depth && !body_align) || table.active)
     return;
   for (i = line_first; i < ew_doc.run_count; i++) {
     struct ew_run EW_FAR *r = &ew_doc.runs[i];
@@ -236,7 +237,9 @@ static void align_line(void) {
   }
   if (right <= left)
     return;
-  shift = (EW_PAGE_WIDTH - (right - left)) / 2 - left;
+  shift = EW_PAGE_WIDTH - right;
+  if (center_depth || body_align == 1)
+    shift = (EW_PAGE_WIDTH - (right - left)) / 2 - left;
   if (shift < -left) shift = -left;
   for (i = line_first; i < ew_doc.run_count; i++)
     if (ew_doc.runs[i].y == py && ew_doc.runs[i].kind != EW_RUN_RULE)
@@ -1133,6 +1136,80 @@ static unsigned char html_color(const char *value) {
   if (max < 0x90) return 16 + (bits == 7 ? 8 : bits);
   return 16 + (max >= 0xd5 ? bits | 8 : bits);
 }
+/* Only inline BODY declarations, parsed in the existing attribute buffer.
+ * Quotes, comments and balanced delimiters cannot inject a new declaration. */
+static void body_css(char *p) {
+  while (*p) {
+    char *key, *end, *value, *tail;
+    unsigned char c, quote = 0, depth = 0, unsupported = 0, color;
+    char closes[8];
+    while (isspace((unsigned char)*p) || *p == ';') ++p;
+    if (p[0] == '/' && p[1] == '*') {
+      p = strstr(p + 2, "*/");
+      if (!p) return;
+      p += 2;
+      continue;
+    }
+    key = p;
+    while (isalpha((unsigned char)*p) || *p == '-') ++p;
+    end = p;
+    while (isspace((unsigned char)*p)) ++p;
+    if (*p == ':') {
+      *end = 0;
+      ++p;
+    } else {
+      key = "";
+    }
+    while (isspace((unsigned char)*p)) ++p;
+    value = p;
+    while ((c = (unsigned char)*p) != 0) {
+      if (c == '\\') {
+        unsupported = 1;
+        if (!*++p) return;
+      } else if (quote) {
+        if (c == quote) quote = 0;
+      } else if (c == '"' || c == '\'') {
+        quote = c;
+        unsupported = 1;
+      } else if (c == '/' && p[1] == '*') {
+        unsupported = 1;
+        p = strstr(p + 2, "*/");
+        if (!p) return;
+        ++p;
+      } else if (c == '(' || c == '[' || c == '{') {
+        if (depth == sizeof(closes)) return;
+        closes[depth++] = c == '(' ? ')' : c == '[' ? ']' : '}';
+        unsupported = 1;
+      } else if (c == ')' || c == ']' || c == '}') {
+        if (!depth || c != closes[--depth]) return;
+        unsupported = 1;
+      } else if (c == ';' && !depth) {
+        break;
+      }
+      ++p;
+    }
+    if (quote || depth) return;
+    tail = p;
+    if (*p) ++p;
+    while (tail > value && isspace((unsigned char)tail[-1])) --tail;
+    *tail = 0;
+    if (unsupported || !*value) continue;
+    if (ci(key, "text-align")) {
+      if (ci(value, "left")) body_align = 0;
+      else if (ci(value, "center")) body_align = 1;
+      else if (ci(value, "right")) body_align = 2;
+    } else if (!isxdigit((unsigned char)*value) ||
+               strspn(value, "0123456789abcdefABCDEF") != strlen(value)) {
+      if (ci(key, "color")) {
+        color = html_color(value);
+        if (color) ew_doc.page_fg = color;
+      } else if (ci(key, "background-color")) {
+        color = html_color(value);
+        if (color) ew_doc.page_bg = color;
+      }
+    }
+  }
+}
 static void size_open(unsigned tag, unsigned size) {
   if (size_depth == 32) { size_overflow++; ew_doc.truncated = 1; return; }
   size_stack[size_depth].tag = tag;
@@ -1171,6 +1248,7 @@ static void parse_document(const char *base, int plain_mode) {
   option_count = select_id = 0;
   list_depth = 0;
   center_depth = line_first = 0;
+  body_align = 0;
   memset(&table, 0, sizeof(table));
   memset(&saved_table, 0, sizeof(saved_table));
   table_ignored = 0;
@@ -1279,6 +1357,8 @@ static void parse_document(const char *base, int plain_mode) {
         if (attr(tag, "bgcolor", value, sizeof(value))) ew_doc.page_bg = html_color(value);
         if (attr(tag, "text", value, sizeof(value))) ew_doc.page_fg = html_color(value);
         if (attr(tag, "link", value, sizeof(value))) ew_doc.page_link = html_color(value);
+        { unsigned n = attr(tag, "style", value, sizeof(value));
+          if (n && n < sizeof(value)) body_css(value); }
         continue;
       }
       if (ci(name, "center")) {
