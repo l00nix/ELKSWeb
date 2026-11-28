@@ -81,6 +81,20 @@ int main(void)
     assert(!ew_mouse_read(&mouse));
     queue_reset();
 
+    /* Repeat detents count without synthesizing a physical button edge. */
+    for (i = 0; i != 3; ++i) {
+        event = push(i == 2 ? GR_EVENT_TYPE_BUTTON_UP : GR_EVENT_TYPE_BUTTON_DOWN);
+        event->button.buttons = i == 2 ? 0 : GR_BUTTON_SCROLLDN;
+        assert(ew_getkey() == EW_KEY_NONE && ew_mouse_read(&mouse));
+        assert(!mouse.buttons && !mouse.released);
+        assert(mouse.pressed == (i == 2 ? 0 : EW_MOUSE_WHEEL_DOWN));
+    }
+    event = push(GR_EVENT_TYPE_BUTTON_DOWN);
+    event->button.buttons = GR_BUTTON_SCROLLUP;
+    assert(ew_getkey() == EW_KEY_NONE && ew_mouse_read(&mouse));
+    assert(mouse.pressed == EW_MOUSE_WHEEL_UP && !mouse.buttons);
+    queue_reset();
+
     /* Entering a transfer with a pending event must not latch out Escape.
      * Both queued motion and button events are discarded, not replayed. */
     event = push(GR_EVENT_TYPE_MOUSE_POSITION);

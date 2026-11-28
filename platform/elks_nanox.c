@@ -184,6 +184,13 @@ int ew_getkey(void)
         mouse_event(event.mouse.x, event.mouse.y, event.mouse.buttons);
         break;
     case GR_EVENT_TYPE_BUTTON_DOWN:
+        mouse_event(event.button.x, event.button.y, event.button.buttons);
+        /* Nano-X repeats wheel-down events even without a new edge. */
+        if (event.button.buttons & GR_BUTTON_SCROLLUP)
+            mouse.pressed |= EW_MOUSE_WHEEL_UP;
+        if (event.button.buttons & GR_BUTTON_SCROLLDN)
+            mouse.pressed |= EW_MOUSE_WHEEL_DOWN;
+        break;
     case GR_EVENT_TYPE_BUTTON_UP:
         mouse_event(event.button.x, event.button.y, event.button.buttons);
         break;

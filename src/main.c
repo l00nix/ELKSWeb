@@ -1237,6 +1237,18 @@ static void mouse_event(const struct ew_mouse_event *event) {
     dirty |= DRAW_SCROLL;
     return;
   }
+  if (select_open < 0 && !(event->pressed & EW_MOUSE_LEFT) &&
+      (event->pressed & (EW_MOUSE_WHEEL_UP | EW_MOUSE_WHEEL_DOWN))) {
+    int previous = scroll;
+    int max = ew_doc.height - (bottom() - top());
+    int lines = 3 * (EW_BODY_HEIGHT + 1);
+    if (event->pressed & EW_MOUSE_WHEEL_UP)
+      scroll = scroll < lines ? 0 : scroll - lines;
+    else if (max > scroll)
+      scroll += max - scroll < lines ? max - scroll : lines;
+    if (scroll != previous)
+      dirty |= DRAW_SCROLL;
+  }
   if (!(event->pressed & EW_MOUSE_LEFT)) {
     int over = select_open >= 0 ? -1 : hit_link(mouse_x, mouse_y);
     if (over != hovered) { hovered = over; dirty |= DRAW_STATUS; }
