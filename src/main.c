@@ -1241,7 +1241,7 @@ static void mouse_event(const struct ew_mouse_event *event) {
       (event->pressed & (EW_MOUSE_WHEEL_UP | EW_MOUSE_WHEEL_DOWN))) {
     int previous = scroll;
     int max = ew_doc.height - (bottom() - top());
-    int lines = 3 * (EW_BODY_HEIGHT + 1);
+    int lines = 6 * (EW_BODY_HEIGHT + 1);
     if (event->pressed & EW_MOUSE_WHEEL_UP)
       scroll = scroll < lines ? 0 : scroll - lines;
     else if (max > scroll)
@@ -1349,10 +1349,56 @@ static const char *default_page(int colour)
 #endif
   return NULL;
 }
+/* Handle one ordinary input, or a bounded burst after a clean wheel pulse.
+ * Keep the accumulated scroll in document coordinates and paint once. */
+static void input_step(void)
+{
+  struct ew_mouse_event event;
+#ifdef ELKSWEB_NANOX
+  int batch = 0, grace = 1, left = 16;
+  do {
+#endif
+    int k = ew_getkey();
+#ifdef ELKSWEB_NANOX
+    if (ew_platform_closed()) { stopping = 1; return; }
+#endif
+    if (k) {
+      if (hovered >= 0) { hovered = -1; dirty |= DRAW_STATUS; }
+      ew_cursor_shape(0);
+      mouse_active = 0;
+      ew_cursor_hide();
+      key(k);
+      return;
+    }
+    if (ew_mouse_read(&event)) {
+      mouse_event(&event);
+#ifdef ELKSWEB_NANOX
+      if (event.buttons || event.released ||
+          (event.pressed & ~(EW_MOUSE_WHEEL_UP | EW_MOUSE_WHEEL_DOWN)))
+        return;
+      if (event.pressed & (EW_MOUSE_WHEEL_UP | EW_MOUSE_WHEEL_DOWN))
+        batch = !scroll_drag && select_open < 0 && !download_edit;
+#endif
+    } else {
+#ifdef ELKSWEB_NANOX
+      if (batch && grace) {
+        /* Give a follow-up 1200-baud packet time to reach the queue once. */
+        grace = 0;
+        usleep(40000);
+        continue;
+      }
+      if (batch) return;
+#endif
+      usleep(10000);
+    }
+#ifdef ELKSWEB_NANOX
+  } while (batch && --left && !stopping);
+#endif
+}
+
 int main(int argc, char **argv) {
   const char *url = NULL, *video_mode=NULL;
   int k, i;
-  struct ew_mouse_event event;
   for (i = 1; i < argc; i++) {
     if (!strcmp(argv[i], "--version")) {
       puts(EW_APP_NAME " " EW_VERSION);
@@ -1413,20 +1459,7 @@ int main(int argc, char **argv) {
 #endif
     if (dirty)
       draw();
-    k = ew_getkey();
-#ifdef ELKSWEB_NANOX
-    if (ew_platform_closed()) { stopping = 1; break; }
-#endif
-    if (k) {
-      if (hovered >= 0) { hovered = -1; dirty |= DRAW_STATUS; }
-      ew_cursor_shape(0);
-      mouse_active = 0;
-      ew_cursor_hide();
-      key(k);
-    } else if (ew_mouse_read(&event))
-      mouse_event(&event);
-    else
-      usleep(10000);
+    input_step();
   }
   ew_images_clear();
   for (i = 0; i < hcount; i++) ew_far_free(history[i]);

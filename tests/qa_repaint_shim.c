@@ -58,9 +58,37 @@ void ew_cursor_shape(int hand) {(void)hand;}
 int ew_platform_init(const char *mode) {(void)mode;return 0;}
 void ew_platform_shutdown(void) {}
 const char *ew_platform_error(void) {return "";}
-int ew_getkey(void) {return 0;}
+static const unsigned char *qa_events;
+static int qa_events_left;
+int ew_getkey(void) {
+  if (qa_events_left && *qa_events == 'K') {
+    --qa_events_left; ++qa_events;
+    return EW_KEY_UP;
+  }
+  return 0;
+}
 int ew_mouse_present(void) {return 0;}
-int ew_mouse_read(struct ew_mouse_event *event) {(void)event;return 0;}
+int ew_mouse_read(struct ew_mouse_event *event) {
+  int code;
+  if (!qa_events_left) return 0;
+  --qa_events_left;
+  code = *qa_events++;
+  if (code == '-') return 0;
+  memset(event, 0, sizeof(*event));
+  event->x = 300; event->y = 100;
+  if (code == 'D') event->pressed = EW_MOUSE_WHEEL_DOWN;
+  if (code == 'U') event->pressed = EW_MOUSE_WHEEL_UP;
+  return 1;
+}
+int qa_wheel_input(const unsigned char *events, int count) {
+  qa_events = events; qa_events_left = count;
+  input_step();
+  qa_events = NULL;
+  count -= qa_events_left;
+  qa_events_left = 0;
+  if (dirty) draw();
+  return count;
+}
 void qa_repaint_writes_reset(void) {memset(writes,0,sizeof(writes));clears=scroll_copies=0;}
 unsigned long qa_repaint_writes(int x0,int y0,int x1,int y1) {
   unsigned long n=0;int x,y;
