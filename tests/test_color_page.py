@@ -44,6 +44,11 @@ int ew_body_char_width(unsigned char c,int bold) {(void)c;(void)bold;return 8;}
 void ew_body_draw(int x,int y,unsigned char c,int f,int b,int bold,int italic)
 {(void)x;(void)y;(void)c;(void)f;(void)b;(void)bold;(void)italic;}
 void ew_pixel(int x,int y,int color) {(void)x;(void)y;(void)color; ++bad_rows;}
+void ew_fillrect(int x,int y,int w,int h,int color) {
+  int col,row;
+  for(row=0;row<h;++row) for(col=0;col<w;++col) ew_pixel(x+col,y+row,color);
+}
+
 /* The driver contract: x,y on screen, row starts at nibble x&1. */
 void ew_row4(int x,int y,const unsigned char *line,const unsigned char *mask,int width) {
   int i;
