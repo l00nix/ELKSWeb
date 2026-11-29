@@ -7,7 +7,7 @@ class Images(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.temp=tempfile.TemporaryDirectory(prefix='elksweb-image-qa-');library=pathlib.Path(cls.temp.name)/'core.dylib'
-        sources=[SRC/(s+'.c') for s in ('html','url','net','images')]+[HERE.parent/'font/font.c',HERE.parent/'font/body_font.c',HERE.parent/'image/gif.c',HERE.parent/'image/dimensions.c',HERE/'qa_image_shim.c',HERE/'qa_fault_memory.c']
+        sources=[SRC/(s+'.c') for s in ('html','url','net')]+[HERE.parent/'font/font.c',HERE.parent/'font/body_font.c',HERE.parent/'image/gif.c',HERE.parent/'image/dimensions.c',HERE/'qa_image_shim.c',HERE/'qa_fault_memory.c',HERE/'qa_unsigned_helper_pid.c']
         cls.png_helper=pathlib.Path(cls.temp.name)/'pngdecode'
         cls.jpg_helper=pathlib.Path(cls.temp.name)/'jpgdecode'
         subprocess.run(['cc','-shared','-fPIC','-g','-DEW_HOST_TEST','-DEW_QA_REAL_IMAGES',
@@ -19,7 +19,7 @@ class Images(unittest.TestCase):
         cls.lib.ew_image_lookup.argtypes=[C.c_char_p,C.c_void_p,C.c_void_p]
     @classmethod
     def tearDownClass(cls):cls.lib.ew_images_clear();cls.lib.ew_source_free();cls.temp.cleanup()
-    def setUp(self):self.lib.ew_images_clear();self.lib.ew_source_free();self.lib.qa_io_reset(0);self.lib.qa_allocator_reset(0)
+    def setUp(self):self.lib.ew_images_clear();self.lib.ew_source_free();self.lib.qa_io_reset(0);self.lib.qa_allocator_reset(0);self.lib.qa_helper_process_fault(0)
     def test_gif_load_preserves_entire_spooled_html_for_reflow(self):
         image=(HERE/'fixtures/image.gif').resolve();html=b'<!--'+b'x'*90000+b'--><p>Before</p><img src="'+str(image).encode()+b'"><p>After</p>'
         with tempfile.NamedTemporaryFile() as source:
@@ -94,6 +94,15 @@ class Images(unittest.TestCase):
                 final=C.create_string_buffer(1024);error=C.create_string_buffer(128)
                 self.assertEqual(self.lib.ew_fetch_document(url,final,error,128,None),len(image))
                 self.assertEqual(self.lib.ew_images_load_document(url),0)
+                # vfork failure on ELKS must not wait for any child; an
+                # interrupted wait for the correct child must retry.
+                self.lib.qa_helper_process_fault(1)
+                self.assertEqual(self.lib.ew_images_load_document(url),1)
+                self.assertEqual(self.lib.qa_helper_waits(),0)
+                self.lib.qa_helper_process_fault(2)
+                self.assertEqual(self.lib.ew_images_load_document(url),0)
+                self.assertEqual(self.lib.qa_helper_waits(),2)
+                self.lib.qa_helper_process_fault(0)
                 for output,status in ((raster[:-1],0),(raster+b'x',0),
                                       (raster,1),(raster[:-1]+b'\x10',0),
                                       (raster[:4]+b'\xff\xff'+raster[6:],0)):

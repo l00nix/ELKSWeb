@@ -149,7 +149,7 @@ static int helper_preview(const char *path, unsigned *nw, unsigned *nh,
   }
   close(ends[1]);
   close(input);
-  if (pid < 0) { close(ends[0]); return -1; }
+  if (pid == (pid_t)-1) { close(ends[0]); return -1; }
   if (helper_read(ends[0], header, sizeof(header)) ||
       memcmp(header, "WXR1", 4)) goto finish;
   w = helper_le16(header + 4); h = helper_le16(header + 6);
@@ -178,7 +178,7 @@ static int helper_preview(const char *path, unsigned *nw, unsigned *nh,
   valid = extra == 0;
 finish:
   close(ends[0]);
-  do { done = waitpid(pid, &status, 0); } while (done < 0 && errno == EINTR);
+  do { done = waitpid(pid, &status, 0); } while (done == (pid_t)-1 && errno == EINTR);
   if (!valid || done != pid || !WIFEXITED(status) || WEXITSTATUS(status)) {
     ew_gif_free(image);
     return -1;
