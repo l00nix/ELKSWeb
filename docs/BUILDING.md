@@ -237,3 +237,18 @@ Use the companion ELKS buildext/ExtApplications patch to install both clients
 and the shared `/lib/web` data in HD images. No EPT operation is involved.
 The Nano-X client must match the server protocol. Real-mode validation remains
 required; this build route does not itself validate protected-mode execution.
+
+### Optional Nano-X scrolling on Tandy, CGA and PC-98
+
+Build with `WEBNX_VGASCROLL=1` when running `toolchain/build-nanox.sh`.
+On ELKS, export the matching variable before launching `webnx`:
+
+| Runtime option | Display and server |
+|----------------|--------------------|
+| `WEBNX_TANDYSCROLL=1` | 320×200×16 packed-pixel Tandy Nano-X driver with overlap-safe screen copies |
+| `WEBNX_CGASCROLL=1` | 640×200 two-color mode 6; requires the CGA server that reports its native 16 KiB aperture and supports screen copies |
+| `WEBNX_PC98SCROLL=1` | 640×400×16 real-mode PC-98; works with stock Nano-X |
+
+These are opt-in. Leave them unset or set them to `0` for full redraw.
+Full redraw is also used when the screen format or fullscreen window
+requirements are not met. This does not affect the direct ELKSWeb client.
