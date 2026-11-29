@@ -284,12 +284,13 @@ void ew_row1(int x, int y, const unsigned char *line, const unsigned char *mask,
     }
 }
 
-void ew_row4(int x, int y, const unsigned char *line, const unsigned char *mask,
-             int width)
+static void draw_rows4(int x, int y, const unsigned char *line,
+                       const unsigned char *mask, int width, int rows)
 {
     int i, start = 0, last = -1;
     unsigned phase = x & 1;
-    if (width <= 0 || x < 0 || x >= clip_right || y < clip_top || y >= clip_bottom) return;
+    if (width <= 0 || rows <= 0 || x < 0 || x >= clip_right ||
+        y < clip_top || y >= clip_bottom) return;
     if (width > clip_right-x) width = clip_right-x;
     for (i=0; i<width; ++i) {
         unsigned n = phase+i;
@@ -297,11 +298,22 @@ void ew_row4(int x, int y, const unsigned char *line, const unsigned char *mask,
         int ink = (!mask || (mask[i>>3] & (0x80U >> (i&7))))
                    ? (line[n>>1] >> ((n&1) ? 0 : 4)) & 15 : -1;
         if (ink == last) continue;
-        if (last >= 0) ew_hline(x+start, y, i-start, last);
+        if (last >= 0) ew_fillrect(x+start, y, i-start, rows, last);
         last = ink;
         start = i;
     }
-    if (last >= 0) ew_hline(x+start, y, width-start, last);
+    if (last >= 0) ew_fillrect(x+start, y, width-start, rows, last);
+}
+
+void ew_row4(int x, int y, const unsigned char *line, const unsigned char *mask,
+             int width)
+{
+    draw_rows4(x, y, line, mask, width, 1);
+}
+
+void ew_nanox_rows4(int x, int y, const unsigned char *line, int width, int rows)
+{
+    draw_rows4(x, y, line, NULL, width, rows);
 }
 
 /* Keep using ordinary clipped Nano-X drawing. On PC-98 the ELKS server's

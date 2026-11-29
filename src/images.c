@@ -356,6 +356,20 @@ static int reduced_pixel(const struct ew_gif *image, unsigned left, unsigned top
   if ((opaque<<5)<=threshold) return -1;
   return (white<<5)>threshold;
 }
+#ifdef ELKSWEB_NANOX
+static int same_opaque_row(const struct ew_gif *image, unsigned a, unsigned b) {
+  const unsigned char EW_FAR *left;
+  const unsigned char EW_FAR *right;
+  unsigned i;
+  if (a==b) return 1;
+  left=image->pixels+a*image->stride;
+  right=image->pixels+b*image->stride;
+  for (i=0;i<image->stride;++i)
+    if (left[i]!=right[i]) return 0;
+  return 1;
+}
+#endif
+
 void ew_image_draw(const struct ew_run EW_FAR *r, int x, int y, int top, int bottom,
                    int inverse) {
   unsigned row, col, sy, sx, first_row, last_row, first_col, last_col;
@@ -448,7 +462,28 @@ void ew_image_draw(const struct ew_run EW_FAR *r, int x, int y, int top, int bot
         else x_error+=x_remainder;
         }
       }
-      ew_row4(screen_x,screen_y,bits,cover ? opacity : NULL,count);
+#ifdef ELKSWEB_NANOX
+      if (!cover) {
+        unsigned rows=1, next_sy=sy, next_error=y_error;
+        /* Reuse the sampled row only when the entire stored source row
+         * matches. Use the same recurrence even when a strip starts inside
+         * an image or the scale skips source rows. */
+        while (row+rows<last_row) {
+          unsigned test_sy=next_sy+y_step;
+          unsigned test_error=next_error;
+          if (test_error>=r->w-y_remainder) {
+            test_error-=r->w-y_remainder; ++test_sy;
+          } else test_error+=y_remainder;
+          if (!same_opaque_row(image,next_sy,test_sy)) break;
+          next_sy=test_sy; next_error=test_error;
+          ++rows;
+        }
+        ew_nanox_rows4(screen_x,screen_y,bits,count,rows);
+        row+=rows-1; screen_y+=rows-1;
+        sy=next_sy; y_error=next_error;
+      } else
+#endif
+        ew_row4(screen_x,screen_y,bits,cover ? opacity : NULL,count);
       goto next_row;
     }
     if (!reduce && image->width==r->n) {
