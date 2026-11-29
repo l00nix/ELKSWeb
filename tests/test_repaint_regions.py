@@ -35,6 +35,7 @@ class RepaintRegions(unittest.TestCase):
         cls.lib.qa_repaint_progress.argtypes=[C.c_char_p]
         for name in ("load","bad_address","save"):
             getattr(cls.lib,"qa_repaint_"+name).argtypes=[C.c_char_p]
+        cls.lib.qa_save_disk_full.argtypes=[C.c_char_p]
         cls.lib.qa_address_painted_matches.argtypes=[C.c_char_p]
         cls.lib.qa_current_url.restype=C.c_char_p
         cls.lib.qa_address_value.restype=C.c_char_p
@@ -167,6 +168,59 @@ class RepaintRegions(unittest.TestCase):
             self.lib.qa_context_choose()
             self.lib.qa_repaint_key(5)  # Escape returns to the source page.
             self.assertEqual(self.lib.qa_current_url(), url)
+
+    def test_save_image_menu_preserves_encoded_gif_and_returns_to_page(self):
+        gif = (ROOT / "tests/fixtures/image.gif").read_bytes()
+        with tempfile.TemporaryDirectory() as directory:
+            base = pathlib.Path(directory)
+            page, original, output = [base / n for n in ("home.htm", "pic.gif", "out.gif")]
+            page.write_bytes(b'<img src="pic.gif" width=24 height=24>')
+            original.write_bytes(gif)
+            url = ("file:" + str(page)).encode()
+            self.prepare(480)
+            self.assertEqual(self.lib.qa_repaint_load(url), 1)
+            self.assertGreater(self.lib.qa_context_first_image(), 0)
+            self.lib.qa_context_choose()
+            self.lib.qa_shortcut(ord('+'))
+            self.assertEqual(self.lib.qa_context_view_menu(), -1)
+            self.lib.qa_context_choose_row(4)
+            self.assertEqual(self.lib.qa_repaint_download(), 1)
+            self.lib.qa_repaint_save(os.fsencode(output))
+            self.assertEqual(output.read_bytes(), gif)
+            self.assertEqual(self.lib.qa_address_status(), b"File saved")
+            self.lib.qa_repaint_key(5)
+            self.assertEqual(self.lib.qa_current_url(), url)
+
+    def test_save_image_rejects_overwrite_and_removes_short_write_on_enospc(self):
+        path = b"file:" + os.fsencode(ROOT / "tests/fixtures/image.gif")
+        with tempfile.TemporaryDirectory() as directory:
+            output = pathlib.Path(directory) / "out.gif"
+            output.write_bytes(b"leave me alone")
+            self.prepare(480)
+            self.assertEqual(self.lib.qa_repaint_load(path), 1)
+            self.lib.qa_shortcut(19)  # Ctrl+S
+            self.assertEqual(self.lib.qa_repaint_download(), 1)
+            self.lib.qa_repaint_save(os.fsencode(output))
+            self.assertEqual(output.read_bytes(), b"leave me alone")
+            self.assertEqual(self.lib.qa_address_status(), b"File exists: choose another name")
+            output.unlink()
+            self.lib.qa_save_disk_full(os.fsencode(output))
+            self.assertFalse(output.exists())
+            self.assertEqual(self.lib.qa_address_status(),
+                             b"Destination full; incomplete file removed")
+            self.assertEqual(self.lib.qa_repaint_download(), 1)
+
+    def test_save_image_rejects_unavailable_original(self):
+        path = b"file:" + os.fsencode(ROOT / "tests/fixtures/image.gif")
+        for break_source, message in (
+                (self.lib.qa_save_truncated, b"Cannot save a truncated image"),
+                (self.lib.qa_save_drop_source, b"Original image unavailable; reload to save")):
+            self.prepare(480)
+            self.assertEqual(self.lib.qa_repaint_load(path), 1)
+            break_source()
+            self.lib.qa_shortcut(19)
+            self.assertEqual(self.lib.qa_repaint_download(), 0)
+            self.assertEqual(self.lib.qa_address_status(), message)
 
     def test_image_zoom_pan_preserves_point_then_restores_exact_fit(self):
         path = b"file:" + str(ROOT/"tests/fixtures/image.gif").encode()

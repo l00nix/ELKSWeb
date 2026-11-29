@@ -38,18 +38,19 @@ static int mouse_active, mouse_x = 320, mouse_y = 100, scroll_drag, drag_offset;
 static int load_images = 1;
 static int select_open = -1, select_cursor, select_first;
 static int select_x, select_y, select_width, select_rows;
-static int download_edit;
+static int download_edit, image_save;
 static char download_name[128];
 static unsigned download_pos;
 static int download_button;
 /* Positive value is the page image run index plus one; -1 means viewer controls. */
 static int image_menu, image_menu_x, image_menu_y;
-#define IMAGE_MENU_W 96
+#define IMAGE_MENU_W 116
 #define IMAGE_MENU_H (EW_BODY_HEIGHT+6)
 static unsigned view_width, view_height;   /* zero selects fit */
 static int view_left, view_top, view_return = -1;
 static const char * const standalone_menu[] =
-  {"Fit Screen (0)", "Decoded Size (1)", "Zoom In (+)", "Zoom Out (-)"};
+  {"Fit Screen (0)", "Decoded Size (1)", "Zoom In (+)", "Zoom Out (-)",
+   "Save Image As..."};
 static const char viewer_keys[] = {'0', '1', '+', '-'};
 #define VIEW_LIMIT 4096U
 static volatile int stopping;
@@ -325,10 +326,10 @@ static int image_view_key(int key) {
   return 1;
 }
 static int image_menu_height(void) {
-  return IMAGE_MENU_H * (image_menu < 0 ? sizeof(viewer_keys) : 1);
+  return IMAGE_MENU_H * (image_menu < 0 ? sizeof(standalone_menu)/sizeof(*standalone_menu) : 1);
 }
 static void draw_image_menu(void) {
-  unsigned i, n = image_menu < 0 ? sizeof(viewer_keys) : 1;
+  unsigned i, n = image_menu < 0 ? sizeof(standalone_menu)/sizeof(*standalone_menu) : 1;
   ew_clip(SW, 0, EW_SCREEN_HEIGHT);
   ew_fillrect(image_menu_x, image_menu_y, IMAGE_MENU_W, image_menu_height(), pal[R_FACE]);
   ew_rect(image_menu_x, image_menu_y, IMAGE_MENU_W, image_menu_height(), pal[R_EDGE]);
@@ -640,7 +641,8 @@ static void draw(void) {
     b = pal[R_PAGE];
     ew_clip(PW, t, bot);
     if (dirty & DRAW_PAGE) {
-      centered_text(38, "Do you want to download this file?", EW_LARGE | EW_BOLD);
+      centered_text(38, image_save ? "Save original image" :
+                    "Do you want to download this file?", EW_LARGE | EW_BOLD);
       ew_hline(8, 56, PW - 16, pal[R_RULE]);
       centered_text(60, address, EW_SMALL | EW_BOLD);
       snprintf(temp, sizeof(temp), "Content type: %s", ew_document_media);
@@ -665,7 +667,8 @@ static void draw(void) {
     ew_fillrect(x + 1, 129, 73, EW_CONTROL_HEIGHT - 2, ew_color ? pal[R_FACE] : b);
     ew_rect(x, 128, 75, EW_CONTROL_HEIGHT, pal[R_EDGE]);
     if (download_button) ew_rect(x + 1, 129, 73, EW_CONTROL_HEIGHT-2, pal[R_LINK]);
-    textn(x + 8, 130, "Download", 8, pal[R_FACE_TEXT], pal[R_FACE], 0);
+    textn(x + 8, 130, image_save ? "Save" : "Download", image_save ? 4 : 8,
+          pal[R_FACE_TEXT], pal[R_FACE], 0);
     ew_clip(SW, 0, EW_SCREEN_HEIGHT);
   }
   if (image_menu) draw_image_menu();
@@ -749,6 +752,7 @@ static int load(const char *url, const char *post, int add_history) {
     strcpy(address, resolved);
     download_pos = strlen(download_name);
     download_edit = 1;
+    image_save = 0;
     download_button = 0;
     editing = 0;
     hovered = -1;
@@ -939,6 +943,28 @@ static void activate(void) {
       load(url, ew_doc.forms[l->form - 1].post ? post : NULL, 1);
   }
 }
+/* The source behind a standalone GIF is the encoded document, not the
+ * resized raster. Reuse the download dialog and its exclusive writer. */
+static void start_image_save(void) {
+  if (ew_document_type != EW_CONTENT_IMAGE || ew_image_document_error()[0] ||
+      ew_image_lookup(current, NULL, NULL) < 0) return;
+  chrome = 1;
+  dirty |= DRAW_ALL;
+  if (ew_fetch_truncated || !ew_source_length || ew_source_error()[0]) {
+    message(ew_fetch_truncated ? "Cannot save a truncated image" :
+             ew_source_error()[0] ? ew_source_error() :
+             "Original image unavailable; reload to save");
+    return;
+  }
+  strcpy(download_name, "/root/image.gif");
+  strcpy(address, current);
+  download_pos = strlen(download_name);
+  download_edit = image_save = 1;
+  download_button = editing = 0;
+  hovered = -1;
+  ew_cursor_shape(0);
+  message("Choose a filename for the image");
+}
 static void choose_image_menu(unsigned row) {
   int choice = image_menu;
   image_menu = 0;
@@ -947,7 +973,7 @@ static void choose_image_menu(unsigned row) {
     if (row < sizeof(viewer_keys)) {
       chrome = 0;
       image_view_key(viewer_keys[row]);
-    }
+    } else if (row == sizeof(viewer_keys)) start_image_save();
   }
   else if (choice > 0 && (unsigned)choice <= ew_doc.run_count) {
     static char url[EW_URL];
@@ -985,18 +1011,24 @@ static void key(int k) {
     else if (k != EW_KEY_NONE) { image_menu = 0; dirty |= DRAW_ALL; }
     return;
   }
+  if (k == EW_CTRL('S') && !download_edit && !editing && select_open < 0 &&
+      ew_document_type == EW_CONTENT_IMAGE) {
+    start_image_save();
+    return;
+  }
   if (download_edit) {
     n = strlen(download_name);
-    if (k == EW_KEY_ESC) { download_edit = 0; dirty |= DRAW_TITLE | DRAW_ADDRESS; message("Download cancelled"); }
+    if (k == EW_KEY_ESC) { download_edit = 0; dirty |= DRAW_PAGE | DRAW_TITLE | DRAW_ADDRESS; message(image_save ? "Image save cancelled" : "Download cancelled"); }
     else if (k == EW_KEY_TAB || k == EW_KEY_BACKTAB) download_button = !download_button;
-    else if (k == EW_KEY_F6 || k == 12) { download_edit = 0; dirty |= DRAW_TITLE; key(k); }
+    else if (k == EW_KEY_F6 || k == 12) { download_edit = 0; dirty |= DRAW_PAGE | DRAW_TITLE; key(k); }
     else if (k == EW_KEY_ENTER || (download_button && k == ' ')) {
       static unsigned char buffer[512];
       uint32_t offset = 0;
       int out = open(download_name, O_WRONLY | O_CREAT | O_EXCL, 0600);
-      int failed = 0;
+      int failed = 0, full = 0;
       if (out < 0) { message(errno == EEXIST ? "File exists: choose another name" :
-                             "Cannot create download file"); return; }
+                             errno == ENOSPC ? "Destination full: choose another location" :
+                             "Cannot create output file"); return; }
       while (offset < ew_source_length && !failed) {
         unsigned i, count = ew_source_length - offset > sizeof(buffer) ?
                              sizeof(buffer) : (unsigned)(ew_source_length - offset);
@@ -1008,15 +1040,23 @@ static void key(int k) {
         while (done < count) {
           int wrote = write(out, buffer + done, count - done);
           if (wrote < 0 && errno == EINTR) continue;
-          if (wrote <= 0) { failed = 1; break; }
+          if (wrote <= 0) {
+            full = wrote < 0 && errno == ENOSPC;
+            failed = 1;
+            break;
+          }
           done += wrote;
         }
         offset += count;
       }
-      if (close(out)) failed = 1;
+      if (close(out) && !failed) { full = errno == ENOSPC; failed = 1; }
       if (failed) {
-        message(unlink(download_name) ? "Save failed; incomplete file remains" :
-                "Save failed or cancelled; incomplete file removed");
+        if (unlink(download_name))
+          message(full ? "Destination full; incomplete file remains" :
+                         "Save failed; incomplete file remains");
+        else
+          message(full ? "Destination full; incomplete file removed" :
+                         "Save failed or cancelled; incomplete file removed");
       } else {
         /* DOS FAT may still hold the directory entry and data in ELKS buffers. */
         sync();
@@ -1061,14 +1101,18 @@ static void key(int k) {
     dirty |= DRAW_PAGE | DRAW_STATUS;
     return;
   }
+  /* Saving exposes the status bar; Escape must still leave a page-opened image. */
+  if (k == EW_KEY_ESC && !editing && view_return >= 0) {
+    chrome = 1;
+    dirty |= DRAW_ALL;
+    history_go(view_return);
+    return;
+  }
   if (viewing_image() && (k == EW_KEY_ESC || k == EW_CTRL('B') ||
                           k == EW_CTRL('F') || k == EW_KEY_F6)) {
     chrome = 1;
     dirty |= DRAW_ALL;
-    if (k == EW_KEY_ESC) {
-      if (view_return >= 0) history_go(view_return);
-      return;
-    }
+    if (k == EW_KEY_ESC) return;
   }
   if (viewing_image() && image_view_key(k)) return;
   if (k == EW_KEY_F6 || k == 12) {
@@ -1387,7 +1431,7 @@ static void mouse_event(const struct ew_mouse_event *event) {
         download_edit = 0;
         dirty |= DRAW_PAGE | DRAW_TITLE | DRAW_ADDRESS;
         if (mouse_x >= hx(63)) key(EW_KEY_F6);
-        else message("Download cancelled");
+        else message(image_save ? "Image save cancelled" : "Download cancelled");
       }
     }
     ew_cursor_show(mouse_x, mouse_y);

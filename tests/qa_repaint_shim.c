@@ -2,9 +2,23 @@
 /* Actual browser renderer with a recording host framebuffer. Every write,
  * including same-color writes, is counted. Cursor sprite is intentionally off;
  * driver cursor/physical framebuffer behavior is covered separately. */
+#include <errno.h>
+#include <unistd.h>
+/* Force ENOSPC after an actual short write to exercise partial-file cleanup. */
+static int save_short_then_full;
+static ssize_t qa_save_write(int fd, const void *data, size_t size) {
+  if (save_short_then_full == 1) {
+    save_short_then_full++;
+    return write(fd, data, size > 7 ? 7 : size);
+  }
+  if (save_short_then_full == 2) { errno = ENOSPC; return -1; }
+  return write(fd, data, size);
+}
+#define write qa_save_write
 #define main qa_unused_repaint_main
 #include "../src/main.c"
 #undef main
+#undef write
 
 int ew_screen_height=200,ew_pixel_aspect=2,ew_screen_width=640,ew_color;
 void ew_row4(int x,int y,const unsigned char *l,const unsigned char *m,int w){(void)x;(void)y;(void)l;(void)m;(void)w;}
@@ -77,6 +91,7 @@ void qa_repaint_prepare(const char *html,int height) {
   ew_clip(640,0,height);
   focused=hovered=select_open=-1;
   scroll=hscroll=editing=download_edit=stopping=mouse_active=inverse=0;
+  image_menu=image_save=view_width=view_height=view_left=view_top=0;view_return=-1;
   chrome=1;field_pos=address_pos=selectall=0;
   strcpy(current,"http://fixture.invalid/page.htm");strcpy(address,current);
   status[0]=0;
@@ -163,6 +178,14 @@ void qa_repaint_save(const char *path) {
   strncpy(download_name,path,sizeof(download_name)-1);
   key(EW_KEY_ENTER);if(dirty)draw();
 }
+
+void qa_save_disk_full(const char *path) {
+  save_short_then_full=1;
+  qa_repaint_save(path);
+  save_short_then_full=0;
+}
+void qa_save_truncated(void) {ew_fetch_truncated=1;}
+void qa_save_drop_source(void) {ew_source_free();}
 
 void qa_repaint_click_back(void) {
   struct ew_mouse_event e;memset(&e,0,sizeof(e));e.x=15;e.y=NAV_Y+2;
