@@ -175,6 +175,14 @@ account for the observer's memory cost. Measure server-only, small local page,
 GIF decoding and networking separately. No new 512 KB or general low-memory
 support claim follows from the emulator results.
 
+## Save an image
+
+From a fullscreen GIF, right-click and choose **Save Image As**, or press
+Ctrl+S while viewing a standalone GIF. Choose a writable destination. The
+saved file is the original GIF, regardless of the viewer's zoom. Existing files
+are not overwritten. If a write fails, WebNX tries to remove the incomplete
+file and reports if it could not remove it.
+
 ## Build and validation
 
 ```sh

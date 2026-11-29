@@ -109,6 +109,11 @@ int32_t ew_fetch_document(const char *url, char *final_url, char *error,
 void ew_images_clear(void);
 void ew_images_load(void);
 int ew_images_resized(void);
+void ew_image_draw_box(const struct ew_run EW_FAR *r, int x, int y,
+                       int top, int bottom, int inverse,
+                       unsigned width, unsigned height);
+void ew_image_fit(unsigned width, unsigned height, unsigned box_w,
+                  unsigned box_h, unsigned aspect, unsigned *w, unsigned *h);
 int ew_images_load_document(const char *url);
 const char *ew_image_document_error(void);
 const char EW_FAR *ew_image_alt(const struct ew_run EW_FAR *run);
@@ -130,6 +135,7 @@ int ew_form_url(unsigned link, char *url, unsigned cap, char *post,
 void EW_FAR *ew_far_alloc(unsigned long size);
 void ew_far_free(void EW_FAR *ptr);
 int ew_image_lookup(const char *url, unsigned *width, unsigned *height);
+int ew_image_raster_size(const char *url, unsigned *width, unsigned *height);
 int ew_source_begin(void);
 int ew_source_finish(uint32_t length);
 void ew_source_abort(void);

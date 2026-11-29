@@ -75,6 +75,13 @@ int ew_image_lookup(const char *url, unsigned *width, unsigned *height) {
   if (height) *height = i < 0 ? 0 : natural_height[i];
   return i >= 0 && images[i].pixels ? i : -1;
 }
+int ew_image_raster_size(const char *url, unsigned *width, unsigned *height) {
+  int i = ew_image_lookup(url, NULL, NULL);
+  if (i < 0) return 0;
+  *width = images[i].width;
+  *height = images[i].height;
+  return *width && *height;
+}
 void ew_images_clear(void) {
   unsigned i;
   for (i = 0; i < image_count; i++) ew_gif_free(&images[i]);
@@ -356,8 +363,27 @@ static int reduced_pixel(const struct ew_gif *image, unsigned left, unsigned top
   if ((opaque<<5)<=threshold) return -1;
   return (white<<5)>threshold;
 }
-void ew_image_draw(const struct ew_run EW_FAR *r, int x, int y, int top, int bottom,
-                   int inverse) {
+/* Fit the original dimensions, not the downsampled decoder preview, to
+ * the display.  In doubled-aspect video modes one row is two image units. */
+void ew_image_fit(unsigned width, unsigned height, unsigned box_w,
+                  unsigned box_h, unsigned aspect, unsigned *w, unsigned *h) {
+  unsigned long physical_h = (unsigned long)box_h * aspect;
+  *w = *h = 0;
+  if (!width || !height || !box_w || !physical_h) return;
+  if ((unsigned long)width * physical_h >= (unsigned long)height * box_w) {
+    *w = box_w;
+    *h = ((unsigned long)height * box_w + (aspect * (unsigned long)width) / 2)
+         / (aspect * (unsigned long)width);
+  } else {
+    *h = box_h;
+    *w = ((unsigned long)width * physical_h + height / 2) / height;
+  }
+  if (!*w) *w = 1;
+  if (!*h) *h = 1;
+}
+void ew_image_draw_box(const struct ew_run EW_FAR *r, int x, int y,
+                       int top, int bottom, int inverse,
+                       unsigned width, unsigned height) {
   unsigned row, col, sy, sx, first_row, last_row, first_col, last_col;
   unsigned start_sx, start_error, x_error, y_error, x_step, y_step;
   unsigned x_remainder, y_remainder, previous_row=65535U;
@@ -368,8 +394,8 @@ void ew_image_draw(const struct ew_run EW_FAR *r, int x, int y, int top, int bot
   struct ew_gif *image;
   if (top<0) top=0;
   if (bottom>EW_SCREEN_HEIGHT) bottom=EW_SCREEN_HEIGHT;
-  if (!r->n || !r->w || top>=bottom || y>=bottom ||
-      (long)y+r->w<=top || x>=EW_SCREEN_WIDTH || (long)x+r->n<=0)
+  if (!width || !height || top>=bottom || y>=bottom ||
+      (long)y+height<=top || x>=EW_SCREEN_WIDTH || (long)x+width<=0)
     return;
   if (r->style >= image_count || !images[r->style].pixels) {
     image_placeholder(r,x,y,top,bottom,inverse);
@@ -377,28 +403,28 @@ void ew_image_draw(const struct ew_run EW_FAR *r, int x, int y, int top, int bot
   }
   image = &images[r->style];
   reduce=image->depth!=4 &&
-         (image->width>r->n || image->height/(unsigned)ew_pixel_aspect>r->w);
+         (image->width>width || image->height/(unsigned)ew_pixel_aspect>height);
   first_col=x<0 ? (unsigned)(-(long)x) : 0;
-  last_col=(long)x+r->n>EW_SCREEN_WIDTH ? (unsigned)(EW_SCREEN_WIDTH-(long)x) : r->n;
+  last_col=(long)x+width>EW_SCREEN_WIDTH ? (unsigned)(EW_SCREEN_WIDTH-(long)x) : width;
   first_row=y<top ? (unsigned)(top-(long)y) : 0;
-  last_row=(long)y+r->w>bottom ? (unsigned)(bottom-(long)y) : r->w;
+  last_row=(long)y+height>bottom ? (unsigned)(bottom-(long)y) : height;
   /* Division is confined to setup. The quotient/remainder recurrence is
    * exactly floor(destination * source_size / destination_size), including
    * clipped starts and both enlargement and reduction, without a map buffer.
    */
   scaled=(unsigned long)first_col*image->width;
-  start_sx=(unsigned)(scaled/r->n);
-  start_error=(unsigned)(scaled%r->n);
-  x_step=image->width/r->n;
-  x_remainder=image->width%r->n;
+  start_sx=(unsigned)(scaled/width);
+  start_error=(unsigned)(scaled%width);
+  x_step=image->width/width;
+  x_remainder=image->width%width;
   scaled=(unsigned long)first_row*image->height;
-  sy=(unsigned)(scaled/r->w);
-  y_error=(unsigned)(scaled%r->w);
-  y_step=image->height/r->w;
-  y_remainder=image->height%r->w;
+  sy=(unsigned)(scaled/height);
+  y_error=(unsigned)(scaled%height);
+  y_step=image->height/height;
+  y_remainder=image->height%height;
   screen_y=y<top ? top : y;
   for (row=first_row;row<last_row;++row,++screen_y) {
-    end_y=sy+y_step+(y_error>=r->w-y_remainder);
+    end_y=sy+y_step+(y_error>=height-y_remainder);
     if (!reduce && image->depth!=4 && sy!=previous_row) {
       ew_gif_copy_row(image,sy,bits,opacity);
       previous_row=sy;
@@ -416,7 +442,7 @@ void ew_image_draw(const struct ew_run EW_FAR *r, int x, int y, int top, int bot
       unsigned char pixel;
       if (count>640) count=640;
       if (cover) memset(opacity,0,80);
-      if (image->width==r->n && !cover) {
+      if (image->width==width && !cover) {
         /* Natural width: whole bytes, moved once from far memory. An image
          * at the other nibble phase is the same bytes shifted by four bits. */
         unsigned bytes=(count+at+1)>>1, have=image->stride-(sx>>1);
@@ -444,14 +470,14 @@ void ew_image_draw(const struct ew_run EW_FAR *r, int x, int y, int top, int bot
         else bits[at>>1]=pixel<<4;
         if (cover && (covered[sx>>3]&(0x80U>>(sx&7)))) opacity[col>>3]|=0x80U>>(col&7);
         sx+=x_step;
-        if (x_error>=r->n-x_remainder) { x_error-=r->n-x_remainder; ++sx; }
+        if (x_error>=width-x_remainder) { x_error-=width-x_remainder; ++sx; }
         else x_error+=x_remainder;
         }
       }
       ew_row4(screen_x,screen_y,bits,cover ? opacity : NULL,count);
       goto next_row;
     }
-    if (!reduce && image->width==r->n) {
+    if (!reduce && image->width==width) {
       ew_row1(screen_x,screen_y,bits,image->opacity ? opacity : NULL,
               start_sx,(int)(last_col-first_col),inverse);
       goto next_row;
@@ -466,7 +492,7 @@ void ew_image_draw(const struct ew_run EW_FAR *r, int x, int y, int top, int bot
       unsigned char mask=0x80U>>(at&7);
       if (reduce) {
         color=reduced_pixel(image,sx,sy,
-                            sx+x_step+(x_error>=r->n-x_remainder),end_y,col,row);
+                            sx+x_step+(x_error>=width-x_remainder),end_y,col,row);
       } else color=(opacity[sx>>3] & (0x80U>>(sx&7))) ?
                     !!(bits[sx>>3] & (0x80U>>(sx&7))) : -1;
       if (color>=0) {
@@ -476,8 +502,8 @@ void ew_image_draw(const struct ew_run EW_FAR *r, int x, int y, int top, int bot
       sx+=x_step;
       /* Subtract before adding so even a 65535-pixel destination cannot
        * overflow the native unsigned 16-bit remainder accumulator. */
-      if (x_error>=r->n-x_remainder) {
-        x_error-=r->n-x_remainder;
+      if (x_error>=width-x_remainder) {
+        x_error-=width-x_remainder;
         ++sx;
       } else x_error+=x_remainder;
     }
@@ -485,9 +511,13 @@ void ew_image_draw(const struct ew_run EW_FAR *r, int x, int y, int top, int bot
             0,(int)(last_col-first_col),inverse);
 next_row:
     sy+=y_step;
-    if (y_error>=r->w-y_remainder) {
-      y_error-=r->w-y_remainder;
+    if (y_error>=height-y_remainder) {
+      y_error-=height-y_remainder;
       ++sy;
     } else y_error+=y_remainder;
   }
+}
+void ew_image_draw(const struct ew_run EW_FAR *r, int x, int y, int top,
+                   int bottom, int inverse) {
+  ew_image_draw_box(r,x,y,top,bottom,inverse,r->n,r->w);
 }
