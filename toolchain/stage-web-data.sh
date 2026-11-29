@@ -10,6 +10,7 @@ cp "$base/share/color.htm" "$dest/lib/web/color.htm"
 cp "$base/share/keys.htm" "$dest/lib/web/keys.htm"
 cp "$base/share/elksweb.gif" "$base/share/elkswebc.gif" "$base/share/chart.gif" \
    "$base/share/nanox/webnx.gif" "$dest/lib/web/"
+cp "$base/share/elksweb-sm.gif" "$base/share/webnx-sm.gif" "$dest/lib/web/"
 # These are byte-identical compatibility copies, not separate welcome sources.
 # Absolute asset/link paths keep pages usable from the former directories.
 for file in lib/web/welcnx.htm lib/web/start.htm lib/web/startnx.htm \
