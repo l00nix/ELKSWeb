@@ -59,7 +59,7 @@ static void foreground(int ink)
 }
 
 #if WEBNX_VGASCROLL
-static int scroll_accel;
+static int scroll_accel, scroll_overlap, scroll_pc98;
 
 int ew_nanox_scroll_rows(int top, int bottom, int delta)
 {
@@ -68,7 +68,8 @@ int ew_nanox_scroll_rows(int top, int bottom, int delta)
     int rows = bottom - top - n;
     if (!scroll_accel || !n || rows <= 0) return 0;
     /* A tiny drag is cheaper as a redraw than dozens of copy requests. */
-    if (delta < 0 && (long)rows > (long)n * 16) return 0;
+    if (delta < 0 && !scroll_overlap &&
+        (scroll_pc98 ? n < 8 : (long)rows > (long)n * 16)) return 0;
 
     /* The ELKS tiny server clips the destination, not an obscured source.
      * Only reuse screen pixels in the sole, undecorated fullscreen window. */
@@ -80,7 +81,11 @@ int ew_nanox_scroll_rows(int top, int bottom, int delta)
         info.width != ew_screen_width || info.height != ew_screen_height)
         return 0;
 
-    if (delta > 0)
+    if (scroll_overlap)
+        GrCopyArea(window, gc, 0, delta > 0 ? top : top + n,
+                   EW_PAGE_WIDTH, rows, window, 0, delta > 0 ? top + n : top,
+                   MWROP_COPY);
+    else if (delta > 0)
         GrCopyArea(window, gc, 0, top, EW_PAGE_WIDTH, rows,
                    window, 0, top + n, MWROP_COPY);
     else {
@@ -122,6 +127,25 @@ int ew_platform_init(const char *mode)
         const char *enable = getenv("WEBNX_VGASCROLL");
         scroll_accel = enable && !strcmp(enable, "1") &&
             info.cols == 640 && info.rows == 480 && info.planes == 4;
+        enable = getenv("WEBNX_TANDYSCROLL");
+        scroll_overlap = enable && !strcmp(enable, "1") &&
+            info.cols == 320 && info.rows == 200 && info.ncolors == 16 &&
+            info.planes == 1 && info.bpp == 4 && info.data_format == MWIF_PAL4 &&
+            !(EW_BAR_WIDTH & 1);
+        /* A stock mode-6 server has no CGA-aware screen blit. Require
+         * explicit opt-in and the native 1bpp/16 KiB screen descriptor
+         * exported by the paired mode-6 driver (not synthetic 16-color). */
+        enable = getenv("WEBNX_CGASCROLL");
+        scroll_overlap |= enable && !strcmp(enable, "1") &&
+            info.cols == 640 && info.rows == 200 && info.planes == 1 &&
+            info.bpp == 1 && info.ncolors == 2 &&
+            info.data_format == MWIF_PAL1 && info.size == 0x4000;
+        /* Keep downward PC-98 requests disjoint for stock Nano-X. */
+        enable = getenv("WEBNX_PC98SCROLL");
+        scroll_pc98 = enable && !strcmp(enable, "1") &&
+            info.cols == 640 && info.rows == 400 && info.planes == 4 &&
+            info.bpp == 4 && info.ncolors == 16;
+        scroll_accel |= scroll_overlap | scroll_pc98;
     }
 #endif
     ew_screen_width = info.cols;
