@@ -58,6 +58,45 @@ static void foreground(int ink)
     GrSetGCForeground(gc, palette[ink]);
 }
 
+#if WEBNX_VGASCROLL
+static int scroll_accel;
+
+int ew_nanox_scroll_rows(int top, int bottom, int delta)
+{
+    GR_WINDOW_INFO info;
+    int n = delta > 0 ? delta : -delta;
+    int rows = bottom - top - n;
+    if (!scroll_accel || !n || rows <= 0) return 0;
+    /* A tiny drag is cheaper as a redraw than dozens of copy requests. */
+    if (delta < 0 && (long)rows > (long)n * 16) return 0;
+
+    /* The ELKS tiny server clips the destination, not an obscured source.
+     * Only reuse screen pixels in the sole, undecorated fullscreen window. */
+    GrGetWindowInfo(GR_ROOT_WINDOW_ID, &info);
+    if (info.child != window) return 0;
+    GrGetWindowInfo(window, &info);
+    if (!info.realized || info.parent != GR_ROOT_WINDOW_ID || info.child ||
+        info.sibling || info.x || info.y || info.bordersize ||
+        info.width != ew_screen_width || info.height != ew_screen_height)
+        return 0;
+
+    if (delta > 0)
+        GrCopyArea(window, gc, 0, top, EW_PAGE_WIDTH, rows,
+                   window, 0, top + n, MWROP_COPY);
+    else {
+        /* Stock planar VGA walks top-to-bottom. Copy disjoint strips
+         * bottom-first so a destination is never a later source. */
+        while (rows) {
+            int step = rows < n ? rows : n;
+            rows -= step;
+            GrCopyArea(window, gc, 0, top + rows + n, EW_PAGE_WIDTH, step,
+                       window, 0, top + rows, MWROP_COPY);
+        }
+    }
+    return 1;
+}
+#endif
+
 int ew_platform_init(const char *mode)
 {
     GR_SCREEN_INFO info;
@@ -78,6 +117,13 @@ int ew_platform_init(const char *mode)
         close_connection();
         return -1;
     }
+#if WEBNX_VGASCROLL
+    {
+        const char *enable = getenv("WEBNX_VGASCROLL");
+        scroll_accel = enable && !strcmp(enable, "1") &&
+            info.cols == 640 && info.rows == 480 && info.planes == 4;
+    }
+#endif
     ew_screen_width = info.cols;
     ew_screen_height = info.rows;
     ew_color = info.ncolors >= 16;

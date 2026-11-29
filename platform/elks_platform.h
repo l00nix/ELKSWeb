@@ -56,6 +56,9 @@ void ew_platform_shutdown(void);
 int ew_getkey(void);                 /* Nonblocking; zero means no key. */
 #ifdef ELKSWEB_NANOX
 int ew_platform_exposed(void);
+#if WEBNX_VGASCROLL
+int ew_nanox_scroll_rows(int top, int bottom, int delta);
+#endif
 int ew_platform_closed(void);        /* Latched window-manager close request. */
 int ew_nanox_progress_key(void);     /* Poll while discarding transfer-time mouse input. */
 /* Batch only consecutive transparent glyphs with no intervening drawing. */
