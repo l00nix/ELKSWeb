@@ -7,6 +7,7 @@
 #include <stdio.h>
 #include <unistd.h>
 #include <fcntl.h>
+#include <sys/stat.h>
 #include <errno.h>
 #ifdef __ia16__
 #include <malloc.h>
@@ -85,6 +86,26 @@ int ew_source_finish(uint32_t length) {
   source_cache_size = 0;
   source_read_pos = 0;
   return 0;
+}
+/* Decoder stdin needs a new open file description, not a dup sharing
+ * the browser's stdio seek position. Reopen the private, complete cache. */
+int ew_source_open_read(void) {
+  struct stat original, reopened;
+  int fd;
+  if (!source_file || source_writing || source_error[0] || !source_path[0] ||
+      fstat(fileno(source_file), &original) ||
+      !S_ISREG(original.st_mode) || original.st_size < 0 ||
+      (uint32_t)original.st_size != ew_source_length)
+    return -1;
+  fd = open(source_path, O_RDONLY | O_NONBLOCK | O_NOCTTY, 0);
+  if (fd < 0) return -1;
+  if (fstat(fd, &reopened) || !S_ISREG(reopened.st_mode) ||
+      original.st_dev != reopened.st_dev || original.st_ino != reopened.st_ino ||
+      original.st_size != reopened.st_size) {
+    close(fd);
+    return -1;
+  }
+  return fd;
 }
 unsigned char ew_source_byte(uint32_t offset) {
   if (!source_file || source_error[0] || offset >= ew_source_length) return 0;

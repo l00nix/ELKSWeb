@@ -175,6 +175,21 @@ account for the observer's memory cost. Measure server-only, small local page,
 GIF decoding and networking separately. No new 512 KB or general low-memory
 support claim follows from the emulator results.
 
+## Optional PNG and JPEG image previews
+
+An installed `/lib/web/pngdecode` or `/lib/web/jpgdecode` lets **View Image**
+open a standalone preview on a colour display. Helpers are optional; inline
+images and unsupported formats still display their usual placeholders. The
+small ELKS helpers support indexed non-interlaced PNG and baseline JPEG, use
+the 16 RGBI colours, and fit a preview within 160×100 pixels.
+
+The browser feeds the original image to the helper on standard input. Standard
+output is a 12-byte header (`WXR1`, preview width and height, then original
+width and height, all four dimensions unsigned 16-bit little-endian), followed
+by exactly width × height bytes in row order. Pixel values 0–15 are RGBI and
+255 is transparent. The helper must exit successfully; WebNX discards invalid,
+truncated, or trailing output. No helper is needed for GIFs.
+
 ## Build and validation
 
 ```sh

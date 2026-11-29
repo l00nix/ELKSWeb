@@ -138,6 +138,7 @@ int ew_image_lookup(const char *url, unsigned *width, unsigned *height);
 int ew_image_raster_size(const char *url, unsigned *width, unsigned *height);
 int ew_source_begin(void);
 int ew_source_finish(uint32_t length);
+int ew_source_open_read(void);
 void ew_source_abort(void);
 unsigned char ew_source_byte(uint32_t offset);
 const char *ew_source_error(void);

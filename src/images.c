@@ -6,9 +6,13 @@
 #include "elksweb.h"
 #include <string.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <unistd.h>
 #include <fcntl.h>
 #include <errno.h>
+#if defined(__ia16__) || defined(EW_TEST_IMAGE_HELPERS)
+#include <sys/wait.h>
+#endif
 #define IMAGE_LIMIT 8
 /* One display row of packed colour pixels, plus the odd-start nibble. */
 #define EW_TANDY_LINE 321
@@ -93,6 +97,100 @@ void ew_images_clear(void) {
   ew_far_free(image_urls);
   image_urls = NULL;
 }
+#if defined(__ia16__) || defined(EW_TEST_IMAGE_HELPERS)
+#ifndef EW_PNG_HELPER
+#define EW_PNG_HELPER "/lib/web/pngdecode"
+#define EW_JPEG_HELPER "/lib/web/jpgdecode"
+#endif
+static int helper_read(int fd, unsigned char *p, unsigned size)
+{
+  while (size) {
+    int n = read(fd, p, size);
+    if (n < 0 && errno == EINTR) continue;
+    if (n <= 0) return -1;
+    p += n;
+    size -= n;
+  }
+  return 0;
+}
+
+static unsigned helper_le16(const unsigned char *p)
+{
+  return p[0] | ((unsigned)p[1] << 8);
+}
+
+/* Standalone previews only. Helpers run with the raw source on stdin and
+ * emit a bounded WXR1 raster on stdout; a failed helper leaves no bitmap. */
+extern int ew_fetch_truncated;
+static int helper_preview(const char *path, unsigned *nw, unsigned *nh,
+                          struct ew_gif *image)
+{
+  unsigned char header[12], row[160];
+  int input, ends[2], status = 0, valid = 0, extra, opaque = 1;
+  unsigned w, h, ow, oh, stride, mask_stride, x, y;
+  pid_t pid, done;
+  if (!ew_color || !path || access(path, X_OK)) return -1;
+  if (ew_fetch_truncated) return -1;
+  input = ew_source_open_read();
+  if (input < 0) return -1;
+  if (pipe(ends)) { close(input); return -1; }
+#ifdef __ia16__
+  pid = vfork();
+#else
+  pid = fork();
+#endif
+  if (pid == 0) {
+    if (dup2(input, 0) < 0 || dup2(ends[1], 1) < 0) _exit(126);
+    if (input > 1) close(input);
+    if (ends[0] > 1) close(ends[0]);
+    if (ends[1] > 1) close(ends[1]);
+    execl(path, path, (char *)0);
+    _exit(127);
+  }
+  close(ends[1]);
+  close(input);
+  if (pid < 0) { close(ends[0]); return -1; }
+  if (helper_read(ends[0], header, sizeof(header)) ||
+      memcmp(header, "WXR1", 4)) goto finish;
+  w = helper_le16(header + 4); h = helper_le16(header + 6);
+  ow = helper_le16(header + 8); oh = helper_le16(header + 10);
+  if (!w || !h || w > 160 || h > 100 || w > ow || h > oh ||
+      (*nw && ow != *nw) || (*nh && oh != *nh)) goto finish;
+  stride = (w + 1) >> 1;
+  mask_stride = (w + 7) >> 3;
+  image->pixels = ew_far_alloc(stride * h);
+  image->opacity = ew_far_alloc(mask_stride * h);
+  if (!image->pixels || !image->opacity) goto finish;
+  for (y = 0; y < h; ++y) {
+    if (helper_read(ends[0], row, w)) goto finish;
+    for (x = 0; x < mask_stride; ++x) image->opacity[y*mask_stride+x] = 0;
+    for (x = 0; x < w; ++x) {
+      unsigned color = row[x], at = y*stride+(x>>1);
+      if (color < 16)
+        image->opacity[y*mask_stride+(x>>3)] |= 0x80U >> (x&7);
+      else if (color == 255) { color = 0; opaque = 0; }
+      else goto finish;
+      if (x&1) image->pixels[at] |= color;
+      else image->pixels[at] = color << 4;
+    }
+  }
+  do { extra = read(ends[0], row, 1); } while (extra < 0 && errno == EINTR);
+  valid = extra == 0;
+finish:
+  close(ends[0]);
+  do { done = waitpid(pid, &status, 0); } while (done < 0 && errno == EINTR);
+  if (!valid || done != pid || !WIFEXITED(status) || WEXITSTATUS(status)) {
+    ew_gif_free(image);
+    return -1;
+  }
+  if (opaque) { ew_far_free(image->opacity); image->opacity = NULL; }
+  *nw = ow; *nh = oh;
+  image->width = w; image->height = h; image->stride = stride; image->depth = 4;
+  color_bytes += stride*h;
+  return 0;
+}
+#endif
+
 int ew_images_load_document(const char *url) {
   static unsigned char header[512];
   unsigned char EW_FAR *compressed;
@@ -114,6 +212,16 @@ int ew_images_load_document(const char *url) {
   image_count=1;
   natural_width[0]=width;
   natural_height[0]=height;
+#if defined(__ia16__) || defined(EW_TEST_IMAGE_HELPERS)
+  /* JPEG metadata can be after a long APP/EXIF segment, beyond the probe. */
+  if (!gif) {
+    const char *helper = known && head >= 8 && !memcmp(header, "\211PNG\r\n\032\n", 8)
+                         ? EW_PNG_HELPER : head >= 2 && header[0] == 255 && header[1] == 216
+                         ? EW_JPEG_HELPER : NULL;
+    if (helper && !helper_preview(helper, &natural_width[0], &natural_height[0], &images[0]))
+      return 0;
+  }
+#endif
   if (known && !gif) {
     document_fail("Image dimensions available; PNG/JPEG pixels are unsupported");
     return 1;
