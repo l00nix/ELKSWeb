@@ -25,6 +25,7 @@ def setUpModule():
     LIB.ew_fetch_to_fd.argtypes=[C.c_char_p,C.c_int,C.c_uint32,C.c_void_p,C.c_void_p,C.c_uint]
     LIB.ew_fetch_to_fd.restype=C.c_int32
     LIB.ew_parse_source.argtypes=[C.c_char_p]
+    LIB.ew_parse_markdown_source.argtypes=[C.c_char_p]
     LIB.ew_anchor_y.argtypes=[C.c_char_p]
     LIB.ew_host_is_ipv4.argtypes=[C.c_char_p]
     LIB.qa_run_data.restype=C.c_void_p
@@ -416,9 +417,9 @@ class Core(unittest.TestCase):
         text_index=next(i for i in range(LIB.qa_runs()) if LIB.qa_run_kind(i)==0 and C.string_at(LIB.qa_run_data(i),LIB.qa_run_length(i))==b'Two')
         self.assertEqual(LIB.ew_anchor_y(b'cell'),LIB.qa_y(text_index))
 
-    def document_fetch(self,response):
+    def document_fetch(self,response,path="/document"):
         server=OneHTTP(response);final=C.create_string_buffer(1024);error=C.create_string_buffer(128)
-        try:n=LIB.ew_fetch_document((server.url+'/document').encode(),final,error,128,None)
+        try:n=LIB.ew_fetch_document((server.url+path).encode(),final,error,128,None)
         finally:server.close()
         return n,C.c_int.in_dll(LIB,'ew_document_type').value,error.value
     def test_document_mime_exact_case_insensitive_and_parameters(self):
@@ -446,6 +447,52 @@ class Core(unittest.TestCase):
                 file.write(b'data');file.flush();final=C.create_string_buffer(1024);error=C.create_string_buffer(128)
                 self.assertEqual(LIB.ew_fetch_document(file.name.encode(),final,error,128,None),4)
                 self.assertEqual(C.c_int.in_dll(LIB,'ew_document_type').value,expected)
+    def test_markdown_mime_and_extension_precedence(self):
+        for media,path,expected in (
+            (b'text/markdown; charset=UTF-8','/readme',4),
+            (b'text/plain','/README.MARKDOWN?q=ignored',4),
+            (b'text/plain','/notes.md/foo',1),
+            (b'text/plain','/notes.txt?x=readme.md',1),
+            (b'text/html','/readme.md',0),
+            (b'application/octet-stream','/readme.md',3),
+        ):
+            with self.subTest(media=media,path=path):
+                status=self.document_fetch(b'HTTP/1.0 200 OK\r\nContent-Type: '+media+
+                    b'\r\nContent-Length: 3\r\n\r\nabc',path)
+                self.assertEqual(status,(3,expected,b''))
+
+    def markdown(self,data,suffix='.md'):
+        with tempfile.NamedTemporaryFile(suffix=suffix) as file:
+            file.write(data);file.flush()
+            final=C.create_string_buffer(1024);error=C.create_string_buffer(128)
+            self.assertEqual(LIB.ew_fetch_document(file.name.encode(),final,error,128,None),len(data))
+            self.assertEqual(C.c_int.in_dll(LIB,'ew_document_type').value,4)
+            LIB.ew_parse_markdown_source(b'http://host/guides/readme.md')
+        return self.runs()
+
+    def test_markdown_uses_existing_runs_and_links(self):
+        runs=self.markdown(b'\xef\xbb\xbf# Deck\r\n\r\nA **bold** and _slanted_ `code` line.\r\n'
+            b'<input> &amp;\r\n\r\n> Quote\r\n- One\r\n2. Two\r\n'
+            b'[Guide](next.md#list)\r\n\r\n```c\r\n  <code>\r\n```\r\nEnd','.MARKDOWN')
+        self.assertTrue(any(text==b'Deck' and style&4 for text,style,y in runs))
+        for word,bit in ((b'bold',1),(b'slanted',16),(b'code',64),(b'<code>',64)):
+            self.assertTrue(any(word in text and style&bit for text,style,y in runs))
+        text=b' '.join(text for text,style,y in runs)
+        self.assertIn(b'<input> &amp;',text)
+        self.assertIn(b'  <code>',text)
+        self.assertIn(b'End',text)
+        self.assertEqual(LIB.qa_links(),1)
+        self.assertEqual(LIB.qa_link(0),b'http://host/guides/next.md#list')
+        self.assertFalse(LIB.qa_truncated())
+
+    def test_markdown_missing_delimiters_keep_following_lines(self):
+        runs=self.markdown(b'[unterminated\n\nA **literal\n\nLast line')
+        text=b' '.join(t for t,style,y in runs)
+        self.assertIn(b'[unterminated',text)
+        self.assertIn(b'**literal',text)
+        self.assertIn(b'Last line',text)
+        self.assertEqual(LIB.qa_links(),0)
+
     def test_select_width_includes_unselected_longest_label(self):
         LIB.ew_parse(b'<select><option selected>A</option><option>A much longer label</option></select>',b'http://host/')
         wide=LIB.qa_run_width_field(0)
