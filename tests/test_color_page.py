@@ -30,6 +30,7 @@ uint32_t ew_source_length;
 static unsigned char frame[640*480];
 static int clip_right=312;
 unsigned bad_rows;
+unsigned span_rows, span_calls;
 void *ew_far_alloc(unsigned long n) { return malloc(n); }
 void ew_far_free(void *p) { free(p); }
 void ew_copy_to_far(void *d,const void *s,unsigned n) { memcpy(d,s,n); }
@@ -54,6 +55,10 @@ void ew_row4(int x,int y,const unsigned char *line,const unsigned char *mask,int
     frame[y*ew_screen_width+x+i]=n&1 ? line[n>>1]&15 : line[n>>1]>>4;
   }
 }
+void ew_nanox_rows4(int x,int y,const unsigned char *line,int width,int rows) {
+  ++span_calls; span_rows+=rows;
+  while (rows-- > 0) ew_row4(x,y++,line,0,width);
+}
 int color_load(unsigned slot,const unsigned char *data,unsigned size) {
   int result=decode(data,size,&images[slot]);
   if (!result && slot>=image_count) image_count=slot+1;
@@ -71,7 +76,7 @@ int color_stored(unsigned slot,unsigned x,unsigned y) {
 unsigned char *color_draw(unsigned width,unsigned height,int x,int y,int top,int bottom,int right) {
   struct ew_run r;
   memset(&r,0,sizeof(r)); r.kind=EW_RUN_IMAGE; r.n=width; r.w=height;
-  memset(frame,0xee,sizeof(frame)); clip_right=right;
+  memset(frame,0xee,sizeof(frame)); clip_right=right; span_rows=span_calls=0;
   ew_image_draw(&r,x,y,top,bottom,0);
   return frame;
 }
@@ -96,7 +101,7 @@ class ColorImages(unittest.TestCase):
         root = pathlib.Path(cls.tmp.name)
         (root/'shim.c').write_text(SHIM.replace('IMAGES_SOURCE', str(ROOT/'src/images.c')))
         subprocess.run(['cc', '-std=c99', '-Wall', '-Wextra', '-Werror', '-shared', '-fPIC', '-O1',
-                        '-DEW_HOST_TEST', '-I'+str(ROOT/'src'), '-I'+str(ROOT/'platform'),
+                        '-DEW_HOST_TEST', '-DELKSWEB_NANOX=1', '-I'+str(ROOT/'src'), '-I'+str(ROOT/'platform'),
                         str(root/'shim.c'), str(ROOT/'image/gif.c'), str(ROOT/'image/dimensions.c'),
                         '-o', str(root/'images.so')], check=True, capture_output=True)
         cls.lib = C.CDLL(str(root/'images.so'))
@@ -185,6 +190,13 @@ class ColorImages(unittest.TestCase):
         self.assertEqual(sum(row.count(-1) for row in stored), 200)
         for x in (10, 11, -3, 290):
             self.check_draw(stored, 40, 20, x, 60, 32, 188)
+
+    def test_opaque_row_batches_preserve_clipped_scaling(self):
+        self.lib.ew_images_clear()
+        self.assertEqual(self.load(indexed(31, 12, lambda x,y: (x//5 + y//4*3)%16)), 0)
+        self.check_draw(self.stored(), 47, 27, -3, 17, 21, 41)
+        self.assertEqual(C.c_uint.in_dll(self.lib, 'span_rows').value, 20)
+        self.assertEqual(C.c_uint.in_dll(self.lib, 'span_calls').value, 3)
 
     def test_enlarged_and_reduced_display_sizes_sample_by_floor(self):
         rng = random.Random(4)
