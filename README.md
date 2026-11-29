@@ -47,6 +47,26 @@ HTTPedia displayed on the PPC 512 during 0.3-dev1 hardware testing. Photograph b
 
 ![HTTPedia displayed by ELKSWeb on the Amstrad PPC 512 LCD](docs/screenshots/ppc512/httpedia-lcd-photo.jpg)
 
+### Amstrad PPC 512 — ATI EGA Wonder 800 / WebNX
+
+Physical PPC testing with **PicoMEM 2 expanding conventional RAM to 640 KB**, an external **ATI EGA Wonder 800** and an **MCE2HDMI** adapter. WebNX uses a separate Nano-X server built for **640×350, 16-colour EGA**, on ELKS 0.9.2 in real mode. Online FrogFind with its colour GIF and HTTPedia with images worked in this 0.7-based test setup. The direct `elksweb` EGA renderer remains monochrome.
+
+**Memory settings used:** `buf=16` in `/bootopts` reduced disk buffers from 64 KB to 16 KB, freeing 48 KB after reboot at the cost of less disk caching. FTP and Telnet were stopped for browsing, with `ktcp` retained; `exec` avoided keeping an extra launcher shell resident. These are tested settings for this machine, not a stock 512 KB qualification. No EMS/XMS browser storage or new ELKS kernel patch was used.
+
+Photographs by l00nix: FrogFind, HTTPedia and the local colour demo, with the ATI card visible.
+
+<img src="docs/screenshots/ppc512/ega/frogfind-photo.jpg" alt="WebNX displaying FrogFind and its colour frog GIF on the PPC with an external ATI EGA Wonder 800" width="800">
+
+<img src="docs/screenshots/ppc512/ega/httpedia-photo.jpg" alt="WebNX displaying HTTPedia with its image on the PPC through the ATI EGA Wonder 800" width="800">
+
+<img src="docs/screenshots/ppc512/ega/colour-demo-photo.jpg" alt="PPC and ATI EGA Wonder 800 displaying the WebNX colour demo and sixteen-colour chart" width="800">
+
+**Remote colour capture from the physical PPC:** experimental Nano-X capture support required additional memory, so networking was temporarily stopped to capture this local page. Online browsing works, but simultaneous online browsing and remote capture is not yet validated. The working EGA build remains available for comparison. The demo page's older 0.6 title is static content, not the executable version.
+
+![640×350 remote sixteen-colour capture from the physical PPC and ATI EGA Wonder 800](docs/screenshots/ppc512/ega/remote-colour-capture.png)
+
+[Hardware test report](https://github.com/l00nix/ELKSWeb/pull/5#issuecomment-7255326738) · [Image provenance](docs/screenshots/ppc512/ega/provenance.json).
+
 ### HP 200LX
 
 ELKSWeb 0.2 on a physical HP 200LX, showing the welcome page and the FrogFind mirror with its GIF. Photographs by l00nix.
@@ -82,7 +102,7 @@ The C++, networking, graphics-dependency and memory concerns raised in [the ELKS
 
 - An ELKS system with graphics-capable console interfaces and a working native network stack.
 - 8088-compatible processor target. Earlier candidates were exercised in 86Box with an Intel 8088 at 4.77 MHz and 640 KB RAM. The owner confirms the exact 0.1 executable runs on the standard HP 200LX and DS HP 200LX, with smoother scrolling reported on the standard HP. Installation identities were verified separately from those owner graphics reports. Exact-0.1 86Box welcome, scrolling and a normal-shell exit passed; an earlier cold-boot exit anomaly remains unresolved. See the release notes.
-- CGA 640×200, color EGA with at least 128 KB video RAM at 640×350, or VGA at 640×480. CGA and EGA remain monochrome; VGA uses 16 colours by default, with `-video vga-mono` retaining monochrome output. Mode selection and console restoration are exercised in QEMU and Windows 86Box; 0.1-specific results are recorded in the release notes. [CGA capture](docs/screenshots/frogfind-build004-cga-86box.png) · [EGA capture](docs/screenshots/frogfind-build004-ega-86box.png) · [VGA capture](docs/screenshots/frogfind-build004-vga-86box.png).
+- CGA 640×200, color EGA with at least 128 KB video RAM at 640×350, or VGA at 640×480. The direct CGA and EGA renderers remain monochrome; [WebNX can use a colour EGA Nano-X server](#amstrad-ppc-512--ati-ega-wonder-800--webnx). VGA uses 16 colours by default, with `-video vga-mono` retaining monochrome output. Mode selection and console restoration are exercised in QEMU and Windows 86Box; 0.1-specific results are recorded in the release notes. [CGA capture](docs/screenshots/frogfind-build004-cga-86box.png) · [EGA capture](docs/screenshots/frogfind-build004-ega-86box.png) · [VGA capture](docs/screenshots/frogfind-build004-vga-86box.png).
 - Tandy 1000 or expanded PCjr built-in video at 320×200 in 16 colours, on an ELKS kernel that reserves the video memory at boot: the Tandy branch with `tandyvideo=1` in `/bootopts`, or the matched PCjr kernel and bootloader. ELKSWeb asks the kernel (`MEM_GETTANDY`/`MEM_GETPCJR` on `/dev/kmem`) and offers the mode only when the reservation is confirmed. The kernel must also have medium-model executables enabled (`CONFIG_EXEC_MMODEL`, on in the stock configurations).
 - A writable `/tmp` for page caching.
 - Keyboard navigation and serial-mouse input; 0.3-dev1 mouse movement and clicking passed user checks on the PPC 512 and HP 200LX DS. PS/2 coverage remains limited.
@@ -116,7 +136,7 @@ The photos below show his **0.5dev2** test of the colour welcome page and palett
 
 <img src="docs/screenshots/colour/astrobleem-colour-demo.png" alt="Astrobleem’s photograph of ELKSWeb 0.5dev2 showing all sixteen colours and keyboard help" width="400">
 
-Tandy/PCjr colour mode needs the matching [Tandy kernel](https://github.com/astrobleem/elks/blob/tandy-video-v0.9.2/Documentation/tandy-video.txt) with `tandyvideo=1`, or the matched [PCjr kernel and bootloader](https://github.com/astrobleem/elks/blob/pcjr-video-v0.9.2/Documentation/pcjr-video.txt). The browser package does not install these system components. CGA and EGA output remains monochrome, including the PPC and HP 200LX configurations. VGA colour uses standard mode 12h video memory and needs no Tandy/PCjr reservation. The contribution has host and emulator checks, including an 8088 instruction audit and 86Box runtime evidence. Exact-candidate validation is recorded in the packaged VALIDATION.json; physical VGA and HP/PPC candidate qualification remain open.
+Tandy/PCjr colour mode needs the matching [Tandy kernel](https://github.com/astrobleem/elks/blob/tandy-video-v0.9.2/Documentation/tandy-video.txt) with `tandyvideo=1`, or the matched [PCjr kernel and bootloader](https://github.com/astrobleem/elks/blob/pcjr-video-v0.9.2/Documentation/pcjr-video.txt). The browser package does not install these system components. Direct CGA and EGA output remains monochrome, including the original PPC and HP 200LX configurations; see the later [PPC EGA WebNX test](#amstrad-ppc-512--ati-ega-wonder-800--webnx) for colour through Nano-X. VGA colour uses standard mode 12h video memory and needs no Tandy/PCjr reservation. The contribution has host and emulator checks, including an 8088 instruction audit and 86Box runtime evidence. Exact-candidate validation is recorded in the packaged VALIDATION.json; physical VGA and HP/PPC candidate qualification remain open.
 
 0.5 also retains the dev2 speed improvements: controlled PPC measurements reduced first-frame startup from **6.21 to 4.97 seconds**, and earlier GIF/text changes reduced complete welcome loading from **60.44 to 46.59 seconds**. These use instrumented candidates and fixed content, rather than final-release live Internet timings; see [methods and results](docs/PERFORMANCE-0.5.md).
 
@@ -133,7 +153,7 @@ Tandy/PCjr colour mode needs the matching [Tandy kernel](https://github.com/astr
 
 0.5 introduced experimental Tandy/PCjr colour. 0.6dev1 adds VGA colour while retaining the monochrome modes. Follow-up work includes:
 
-- **EGA colour GIF rendering**, while retaining monochrome CGA and HP 200LX output. This requires palette-aware image storage, video-plane drawing, scrolling and cursor handling, plus work to fit the 64 KB code-segment limit. The blue logo artwork is prepared for this future work; it is not the installed 0.1 logo.
+- **Direct EGA colour GIF rendering**, while retaining monochrome CGA and HP 200LX output. This requires palette-aware image storage, video-plane drawing, scrolling and cursor handling, plus work to fit the 64 KB code-segment limit. The blue logo artwork is prepared for this future work; it is not the installed 0.1 logo.
 - **Faster page loading and rendering**, with measured reductions in CPU, disk and memory use.
 - **Broader compatibility testing**, including additional ELKS systems, physical 8088 machines and display adapters, and investigation of the remaining 86Box cold-boot exit anomaly.
 - **HTML and input improvements**, including form controls, accented text and clearer handling of document limits.
