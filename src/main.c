@@ -279,7 +279,15 @@ static void draw(void) {
   }
   if ((dirty & (DRAW_PAGE | DRAW_SCROLL)) == DRAW_SCROLL) {
     if (!delta) dirty &= ~DRAW_SCROLL;
-#ifndef ELKSWEB_NANOX
+#if defined(ELKSWEB_NANOX) && WEBNX_VGASCROLL
+    else if (select_open < 0 && !download_edit &&
+             hscroll == painted_hscroll &&
+             !(dirty & (DRAW_IMAGES | DRAW_DOWNLOAD | DRAW_FOCUS)) &&
+             ew_nanox_scroll_rows(t, bot, delta)) {
+      if (delta > 0) paint_top = bot - delta;
+      else paint_bottom = t - delta;
+    }
+#elif !defined(ELKSWEB_NANOX)
     else if (select_open < 0 && !download_edit && delta < bot-t && delta > t-bot) {
       ew_scroll(t, bot, delta);
       if (delta > 0) paint_top = bot-delta;

@@ -14,6 +14,11 @@ out=build/nanox
 mkdir -p "$out"
 cc=${CC:-ia16-elf-gcc}
 command -v "$cc" >/dev/null
+case "${WEBNX_VGASCROLL:-0}" in
+    0) scroll_flag= ;;
+    1) scroll_flag=-DWEBNX_VGASCROLL=1 ;;
+    *) printf '%s\n' 'WEBNX_VGASCROLL must be 0 or 1' >&2; exit 1 ;;
+esac
 test -r "$MWDIR/src/include/nano-X.h" || {
     echo "MWDIR must contain src/include/nano-X.h from the server's source tree" >&2
     exit 1
@@ -30,7 +35,7 @@ for source in src/*.c image/*.c font/*.c platform/elks_nanox.c \
     object="$out/$(basename "${source%.c}").o"
     "$cc" -march=i8086 -mtune=i8086 -mcmodel=medium -melks-libc -Os \
         -ffunction-sections -fdata-sections -fno-builtin-printf -fno-builtin-fprintf \
-        -DELKSWEB_NANOX=1 -DCONFIG_ARCH_PC98=1 \
+        -DELKSWEB_NANOX=1 -DCONFIG_ARCH_PC98=1 $scroll_flag \
         -DELKS=1 -DUNIX=1 -DNDEBUG=1 -DNONETWORK=0 \
         '-DMWCONFIG_FILE="mwconfig.elks"' -DMWPIXEL_FORMAT=MWPF_PALETTE \
         -DSCREEN_PIXTYPE=MWPF_PALETTE \

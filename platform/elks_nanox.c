@@ -58,6 +58,19 @@ static void foreground(int ink)
     GrSetGCForeground(gc, palette[ink]);
 }
 
+#if WEBNX_VGASCROLL
+static int scroll_accel;
+
+int ew_nanox_scroll_rows(int top, int bottom, int delta)
+{
+    int n = delta > 0 ? delta : -delta;
+    if (!scroll_accel || !n || n >= bottom - top) return 0;
+    return GrScrollArea(window, gc, 0, delta > 0 ? top : top + n,
+                        EW_PAGE_WIDTH, bottom - top - n,
+                        delta > 0 ? top + n : top);
+}
+#endif
+
 int ew_platform_init(const char *mode)
 {
     GR_SCREEN_INFO info;
@@ -78,6 +91,19 @@ int ew_platform_init(const char *mode)
         close_connection();
         return -1;
     }
+#if WEBNX_VGASCROLL
+    {
+        const char *enable = getenv("WEBNX_VGASCROLL");
+        scroll_accel = 0;
+        if (enable && !strcmp(enable, "1") &&
+            info.cols == 640 && info.rows == 480 && info.planes == 4) {
+            GR_WM_PROPERTIES props;
+            GrGetWMProperties(GR_ROOT_WINDOW_ID, &props);
+            scroll_accel = !!(props.flags & GR_WM_FLAGS_SCREEN_SCROLL);
+            free(props.title);
+        }
+    }
+#endif
     ew_screen_width = info.cols;
     ew_screen_height = info.rows;
     ew_color = info.ncolors >= 16;
