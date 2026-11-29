@@ -124,6 +124,76 @@ class RepaintRegions(unittest.TestCase):
             self.lib.qa_repaint_bad_address(b'')
             self.assertEqual(self.lib.qa_address_value(),page.name.encode())
             self.assertEqual(self.lib.qa_address_status(),b'')
+    def test_standalone_gif_fills_viewport_in_chrome_free_mode(self):
+        path = b"file:" + str(ROOT / "tests/fixtures/image.gif").encode()
+        for height, left in ((200, 120), (480, 80)):
+            with self.subTest(height=height):
+                self.prepare(height)
+                self.assertEqual(self.lib.qa_repaint_load(path), 1)
+                self.reset()
+                self.lib.qa_repaint_key(7)  # F3, hide chrome
+                self.assertEqual(self.lib.qa_repaint_clears(), 1)
+                self.assertEqual(self.count(0, 0, left, height), left * height)
+                self.assertEqual(self.count(640-left, 0, 640, height), left * height)
+                self.assertGreater(self.count(left, 0, 640-left, 1), 640-2*left)
+                self.assertGreater(self.count(left, height-1, 640-left, height),
+                                   640-2*left)
+                self.reset()
+                self.lib.qa_repaint_key(1)  # PgDn must not redraw a fitted image.
+                self.lib.qa_repaint_hover(20, 20)
+                self.assertEqual(self.count(0, 0, 640, height), 0)
+                self.lib.qa_repaint_key(5)  # Esc restores the browser.
+                self.assertEqual(self.lib.qa_shortcut_chrome(), 1)
+                self.assertEqual(self.lib.qa_current_url(), path)
+
+    def test_right_click_image_view_and_escape_back(self):
+        gif = (ROOT / "tests/fixtures/image.gif").read_bytes()
+        with tempfile.TemporaryDirectory() as directory:
+            base = pathlib.Path(directory)
+            page, original = [base / name for name in ("home.htm", "pic.gif")]
+            page.write_bytes(b'<p>Source page</p><img src="pic.gif" width=24 height=24>')
+            original.write_bytes(gif)
+            url = ("file:" + str(page)).encode()
+            self.prepare(480)
+            self.assertEqual(self.lib.qa_repaint_load(url), 1)
+            self.assertGreater(self.lib.qa_context_first_image(), 0)
+            self.lib.qa_repaint_key(5)  # Escape dismisses without navigating.
+            self.assertEqual(self.lib.qa_current_url(), url)
+            self.assertGreater(self.lib.qa_context_first_image(), 0)
+            self.lib.qa_context_choose()
+            self.assertEqual(self.lib.qa_current_url(), ("file:" + str(original)).encode())
+            self.assertEqual(self.lib.qa_shortcut_chrome(), 0)
+            self.assertEqual(self.lib.qa_context_view_menu(), -1)
+            self.lib.qa_context_choose()
+            self.lib.qa_repaint_key(5)  # Escape returns to the source page.
+            self.assertEqual(self.lib.qa_current_url(), url)
+
+    def test_image_zoom_pan_preserves_point_then_restores_exact_fit(self):
+        path = b"file:" + str(ROOT/"tests/fixtures/image.gif").encode()
+        self.prepare(480)
+        self.assertEqual(self.lib.qa_repaint_load(path), 1)
+        self.lib.qa_repaint_key(7)  # F3
+        self.lib.qa_repaint_snapshot()
+        state = lambda: tuple(self.lib.qa_view_state(i) for i in range(4))
+        self.assertEqual(state(), (480,480,0,0))
+        self.lib.qa_shortcut(ord('+'))
+        self.lib.qa_shortcut(ord('='))
+        self.assertEqual(state(), (750,750,55,135))
+        self.lib.qa_repaint_key(8)  # Right
+        self.lib.qa_repaint_key(0)  # Down
+        self.assertEqual(state(), (750,750,87,167))
+        self.lib.qa_shortcut(ord('-'))
+        self.assertEqual(state(), (600,600,0,86))
+        self.assertEqual(self.lib.qa_context_view_menu(), -1)
+        self.lib.qa_context_choose_row(0)  # Fit Screen
+        self.assertEqual(state(), (480,480,0,0))
+        self.assertEqual(self.lib.qa_repaint_difference(0,0,640,480),0)
+        self.lib.qa_shortcut(ord('1'))
+        self.assertLess(state()[0], 480)
+        self.lib.qa_shortcut(ord('0'))
+        self.assertEqual(state(), (480,480,0,0))
+        self.assertEqual(self.lib.qa_current_url(), path)
+
     def test_scroll_never_writes_unchanged_chrome(self):
         for h in (200,350,480):
             with self.subTest(height=h):
