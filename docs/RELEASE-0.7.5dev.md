@@ -14,7 +14,17 @@ Keep the working 0.7 installation and its configuration backed up. The runtime a
 
 For a manual normal-path installation, the package owns `/bin/elksweb`, `/bin/webnx`, `/bin/webnet` and the shared `/lib/web` pages plus compatibility copies. This is still one combined package. Existing split-package migration rules in `NANOX-EXPERIMENT.md` apply. Native binaries can also be run from a separate directory for comparison; the built-in default pages still use `/lib/web`, so pass a candidate page path or HTTP URL explicitly when testing privately.
 
-The local candidate does not imply a published EPT update. The general catalogue and published 0.7 release stay unchanged until publication is explicitly completed. This build contains no new EMS/XMS storage, UMB support, protected-mode qualification or 512 KB online-browsing claim.
+The 8088retro nightly catalogue carries this candidate; general remains at 0.7. Set `REPO=http://ept.8088retro.com` in `/etc/ept.cfg`, then run:
+
+```sh
+ept update
+ept install -n elksweb
+elksweb --version
+webnx --version
+webnet --version
+```
+
+All three report 0.7.5dev. The combined package upgrades the normal installation paths, so keep a separate copy of 0.7 if you want side-by-side testing. Upstream EPT availability depends on its recipe PR being merged and built. This build contains no new EMS/XMS storage, UMB support, protected-mode qualification or 512 KB online-browsing claim.
 
 ## Preserved behavior
 

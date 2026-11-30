@@ -11,7 +11,7 @@ An experimental graphical web browser for [ELKS Linux](https://github.com/ghaerr
 
 Inspired by [the ELKS graphical-browser discussion (#2185)](https://github.com/ghaerr/elks/discussions/2185) and [MicroWeb](https://github.com/jhhoward/MicroWeb). ELKSWeb is an original implementation.
 
-**New in 0.7.5dev:** `webnet` starts the configured network without FTP/Telnet, and a shared offline low-memory guide records the PPC's tested opt-in kernel profile. The browser engine and HP/PPC fixes are retained from 0.7. No boot settings are changed automatically, and no UMB/EMS/XMS support is enabled. [Candidate notes](docs/RELEASE-0.7.5dev.md) · [Memory measurements and limits](docs/LOW-MEMORY.md).
+**New in 0.7.5dev:** `webnet` starts the configured network without FTP/Telnet, and a shared offline low-memory guide records the PPC's tested opt-in kernel profile. The browser engine and HP/PPC fixes are retained from 0.7. No boot settings are changed automatically, and no UMB/EMS/XMS support is enabled. [Candidate notes](docs/RELEASE-0.7.5dev.md) · [Memory measurements and limits](docs/LOW-MEMORY.md). Install this candidate from the [8088retro nightly catalogue](http://ept.8088retro.com/) with `ept install -n elksweb`; general remains at 0.7.
 
 This is a development candidate; `ept install elksweb` still selects the published stable release. See the candidate's accompanying validation record and installation notes. [0.7](https://github.com/l00nix/ELKSWeb/releases/tag/v0.7) and [0.5](https://github.com/l00nix/ELKSWeb/releases/tag/v0.5) remain available for comparison. WebNX scrolling repaints cached content; the corrupting PPC screen-copy experiment remains excluded.
 
