@@ -5,15 +5,15 @@
   <img src="artwork/elksweb-wordmark-yellow-globe.png" alt="ELKSWeb logo" width="640">
 </p>
 
-# ELKSWeb 0.7
+# ELKSWeb 0.7.5dev
 
 An experimental graphical web browser for [ELKS Linux](https://github.com/ghaerr/elks), written in C with the native ELKS IA16 toolchain and targeting 8088-compatible machines.
 
 Inspired by [the ELKS graphical-browser discussion (#2185)](https://github.com/ghaerr/elks/discussions/2185) and [MicroWeb](https://github.com/jhhoward/MicroWeb). ELKSWeb is an original implementation.
 
-**New in 0.7:** control-key shortcuts and offline help, safer and faster image loading, row-based GIF repainting, and Nano-X event/startup fixes. Both browsers retain the shared welcome page and HP/PPC fixes. The external ELKS build now prepares both clients and shared `/lib/web` assets. Thanks to astrobleem for the image-loading contributions, ghaerr for integration and keyboard guidance, and Takahiro Yamada for PC-98 testing. [Release notes and known limitations](docs/RELEASE-0.7.md).
+**New in 0.7.5dev:** `webnet` starts the configured network without FTP/Telnet, and a shared offline low-memory guide records the PPC's tested opt-in kernel profile. The browser engine and HP/PPC fixes are retained from 0.7. No boot settings are changed automatically, and no UMB/EMS/XMS support is enabled. [Candidate notes](docs/RELEASE-0.7.5dev.md) · [Memory measurements and limits](docs/LOW-MEMORY.md).
 
-Install with `ept install elksweb` from `REPO=http://ept.8088retro.com`. The PPC's experimental Nano-X screen-copy optimization is excluded because of hardware corruption; scrolling repaints the existing page without fetching it again. [0.5 remains available for comparison](https://github.com/l00nix/ELKSWeb/releases/tag/v0.5).
+This is a development candidate; `ept install elksweb` still selects the published stable release. See the candidate's accompanying validation record and installation notes. [0.7](https://github.com/l00nix/ELKSWeb/releases/tag/v0.7) and [0.5](https://github.com/l00nix/ELKSWeb/releases/tag/v0.5) remain available for comparison. WebNX scrolling repaints cached content; the corrupting PPC screen-copy experiment remains excluded.
 
 General IBM PC compatibility remains the goal.
 
@@ -61,7 +61,7 @@ Photographs by l00nix: FrogFind, HTTPedia and the local colour demo, with the AT
 
 <img src="docs/screenshots/ppc512/ega/colour-demo-photo.jpg" alt="PPC and ATI EGA Wonder 800 displaying the WebNX colour demo and sixteen-colour chart" width="800">
 
-**Remote colour capture from the physical PPC:** experimental Nano-X capture support required additional memory, so networking was temporarily stopped to capture this local page. Online browsing works, but simultaneous online browsing and remote capture is not yet validated. The working EGA build remains available for comparison. The demo page's older 0.6 title is static content, not the executable version.
+**Remote colour capture from the physical PPC:** this earlier local-page capture stopped networking to free memory. Later 0.7-based tests captured online FrogFind with `ktcp` running, FTP/Telnet stopped and no extra launcher shell. The tested kernel profile provided further headroom; see the [memory report](docs/LOW-MEMORY.md). The working EGA build remains available for comparison. The demo page's older 0.6 title is static content, not the executable version.
 
 ![640×350 remote sixteen-colour capture from the physical PPC and ATI EGA Wonder 800](docs/screenshots/ppc512/ega/remote-colour-capture.png)
 
@@ -230,6 +230,8 @@ is not included. [PC-9801RX startup, browsing and closing passed a reported
 broader console testing continues. Takahiro confirmed the first-load image fix in 0.6.1dev.
 
 ## Low-memory systems
+
+0.7.5dev adds `webnet` and `/lib/web/memory.htm`. See the [opt-in profile and measurements](docs/LOW-MEMORY.md); these are system configuration improvements, not a smaller browser engine.
 
 On memory-constrained systems, ELKSWeb may fail to start or display GIF images. Available memory depends on the ELKS configuration and running services; a GIF can fail even when its compressed file is small.
 

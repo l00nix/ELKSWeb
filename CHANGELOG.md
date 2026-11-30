@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.5dev — development candidate (2026-11-29)
+
+- Add `webnet`, a small networking-only launcher using `/etc/net.cfg`, without starting FTP/Telnet or invoking network hooks. Preserve configured Ethernet, SLIP/CSLIP, MTU and address arguments; propagate ktcp failures.
+- Add a shared offline low-memory guide and documented opt-in PPC kernel profile. Record 0.7-based physical measurements separately from candidate validation.
+- Keep the 0.7 browser engine and HP/PPC fixes unchanged apart from version identity. Update shared page labels, including the previously stale colour-demo title.
+- Keep UMB disabled: the PPC trial exposed an aligned-allocation defect requiring separate ELKS kernel work. No EMS/XMS backend, kernel or Nano-X server is bundled. Stable 0.7 remains available.
+
 ## 0.6 — release (2026-11-25)
 
 - Fix first-load GIF placeholders after mouse navigation: preserve the new page image repaint instead of clipping it to a stale focus region. Covers both ELKSWeb and WebNX without an extra full-page redraw.

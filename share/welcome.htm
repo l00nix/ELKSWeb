@@ -1,7 +1,7 @@
-<html><head><title>Welcome to ELKSWeb and WebNX 0.7</title></head><body>
+<html><head><title>Welcome to ELKSWeb and WebNX 0.7.5dev</title></head><body>
 <center><img src="/lib/web/elksweb.gif" width="160" height="54" alt="ELKSWeb">
 <img src="/lib/web/webnx.gif" width="152" height="51" alt="WebNX"><br>
-<b>ELKSWeb and WebNX 0.7 - two ways to browse</b></center>
+<b>ELKSWeb and WebNX 0.7.5dev - two ways to browse</b></center>
 <hr>
 <p><b>elksweb</b> browses directly from the graphics console.
 <b>webnx</b> browses through Nano-X. Both open this page and use the same browser engine.</p>
@@ -11,7 +11,8 @@
 <a href="http://68knews.8088retro.com/">68k news mirror</a> |
 <a href="http://httpedia.com/">HTTPedia</a> |
 <a href="/lib/web/color.htm">Colour demo</a> |
-<a href="/lib/web/keys.htm">Keyboard help</a></p>
+<a href="/lib/web/keys.htm">Keyboard help</a> |
+<a href="/lib/web/memory.htm">Low-memory guide</a></p>
 <a name="keys"></a><h3>Common controls</h3>
 <p><b>Ctrl-G</b> opens the offline <a href="/lib/web/keys.htm">keyboard help page</a>.<br>
 <b>Ctrl-R</b> reloads; <b>Ctrl-D</b> redraws without fetching the page again.<br>
@@ -37,12 +38,13 @@ Closing WebNX in an existing desktop leaves other clients running.</p>
 Open <b>/lib/web/welcome.htm</b> to return here. Use <b>exec</b> before your
 launch command to replace the waiting shell and save its memory.</p>
 <h3>Installation and testing</h3>
-<p>One package installs both browsers and these pages:
-<b>ept install -n elksweb</b> for this development build. Stable 0.6 remains in general. Users of the old split packages must follow
-<b>/lib/web/nanox.txt</b> for the one-time migration before upgrading.</p>
-<p>0.7 adds control-key shortcuts, offline help, faster GIF repainting and safer image loading. Both browsers share these pages.
-Images now repaint after mouse navigation without needing a reload.
-Further Nano-X hardware testing remains welcome. No new EMS support or low-memory browsing guarantee is included.</p>
+<p>This 0.7.5dev candidate adds <b>webnet</b>, a networking-only starter,
+and an offline <a href="/lib/web/memory.htm">low-memory guide</a>.
+It preserves the 0.7 browser engine, keyboard controls and HP/PPC fixes.</p>
+<p>Stable 0.7 remains available. This candidate does not change boot settings,
+install a Nano-X server, or enable UMB, EMS or XMS. Follow the accompanying
+release notes to install the candidate alongside the working version.
+Older split packages require the migration described in <b>/lib/web/nanox.txt</b>.</p>
 <h3>What to expect</h3>
 <p>HTTP and local HTML or text are supported. GIFs display; JPEG and PNG use
 placeholders. HTTPS, CSS and JavaScript are not supported. Large pages and

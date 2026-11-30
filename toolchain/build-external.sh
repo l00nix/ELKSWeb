@@ -36,4 +36,4 @@ ia16-elf-gcc $cflags -Wl,-Map,build/elksweb.map "$@" -o build/elksweb
 printf '%s\n' 'ELKSWeb runtime built: build/elksweb'
 
 sh toolchain/build-nanox.sh
-sh toolchain/stage-web-data.sh build/runtime
+sh toolchain/stage-runtime.sh build/runtime

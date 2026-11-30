@@ -1,0 +1,51 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Start ktcp without the daemons or hooks run by /bin/net.
+# Existing networking is left alone: ktcp rejects a second instance.
+case "$1" in
+--help|-h)
+    echo "Usage: webnet [ethernet-device|slip|cslip] [baud] [serial-device]"
+    echo "Uses /etc/net.cfg; starts ktcp only, without FTP or Telnet."
+    echo "Run from the local shell with networking stopped."
+    exit 0 ;;
+--version)
+    echo "webnet 0.7.5dev"
+    exit 0 ;;
+esac
+if test "$#" -gt 3; then
+    echo "webnet: too many arguments; use --help" >&2
+    exit 2
+fi
+if test ! -r /etc/net.cfg; then
+    echo "webnet: cannot read /etc/net.cfg" >&2
+    exit 1
+fi
+. /etc/net.cfg
+link=${1:-$link}
+baud=${2:-$baud}
+device=${3:-$device}
+if test -z "$link"; then
+    echo "webnet: select a network device; use --help" >&2
+    exit 2
+fi
+# mtu is the same optional '-m VALUE' word list used by ELKS /bin/net.
+# Disable pathname expansion while splitting that trusted configuration value.
+set -f
+case "$link" in
+slip|cslip)
+    if test -z "$baud" || test -z "$device"; then
+        echo "webnet: serial networking needs baud and device" >&2
+        exit 2
+    fi
+    set -- -b -p "$link" -s "$baud" -l "$device" ;;
+*)
+    if test "$#" -gt 1; then
+        echo "webnet: baud/device arguments require slip or cslip" >&2
+        exit 2
+    fi
+    set -- -b -p "$link" $mtu ;;
+esac
+if test -n "$localip"; then set -- "$@" "$localip"; fi
+if test -n "$gateway"; then set -- "$@" "$gateway"; fi
+if test -n "$netmask"; then set -- "$@" "$netmask"; fi
+exec /bin/ktcp "$@"
