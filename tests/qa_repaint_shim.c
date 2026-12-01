@@ -73,7 +73,7 @@ void qa_repaint_prepare(const char *html,int height) {
   for(hi=0;hi<hcount;hi++)ew_far_free(history[hi]);
   memset(history,0,sizeof(history));hcount=0;hpos=-1;
   ew_images_clear();ew_source_free();
-  ew_screen_height=height;ew_pixel_aspect=height==200?2:1;ew_color=0;
+  ew_screen_width=640;ew_screen_height=height;ew_pixel_aspect=height==200?2:1;ew_color=0;
   ew_clip(640,0,height);
   focused=hovered=select_open=-1;
   scroll=hscroll=editing=download_edit=stopping=mouse_active=inverse=0;
@@ -240,6 +240,15 @@ const char *qa_current_url(void) {return current;}
 /* Exercise the same renderer under the Nano-X compile-time paths. Real client
  * event/text transport is tested separately with the native Nano-X build. */
 #ifdef ELKSWEB_NANOX
+void ew_nanox_start_windowed(void) {}
+int ew_nanox_apply_resize(void) {return 0;}
+int ew_nanox_toggle_window(void) {
+  ew_screen_width = ew_screen_width == 640 ? 320 : 640;
+  return 1;
+}
+int qa_window_width(void) {return ew_screen_width;}
+int qa_window_height(void) {return ew_doc.height;}
+void qa_window_toggle(void) {qa_shortcut(EW_KEY_WINDOW_MODE);}
 void ew_nanox_glyph(int x, int y, const unsigned char *glyph, int advance,
                     int height, int fg, int bg, int bold, int italic)
 {

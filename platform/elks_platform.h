@@ -41,7 +41,7 @@ enum ew_key {
     EW_KEY_PGUP, EW_KEY_PGDN, EW_KEY_HOME, EW_KEY_END,
     EW_KEY_BACKTAB, EW_KEY_DELETE,
     EW_KEY_F1, EW_KEY_F2, EW_KEY_F3, EW_KEY_F4, EW_KEY_F5,
-    EW_KEY_F6, EW_KEY_F7, EW_KEY_F8, EW_KEY_F9, EW_KEY_F10
+    EW_KEY_F6, EW_KEY_F7, EW_KEY_F8, EW_KEY_F9, EW_KEY_F10, EW_KEY_WINDOW_MODE
 };
 
 #define EW_CTRL(c) ((c) & 0x1f)
@@ -56,6 +56,9 @@ void ew_platform_shutdown(void);
 int ew_getkey(void);                 /* Nonblocking; zero means no key. */
 #ifdef ELKSWEB_NANOX
 int ew_platform_exposed(void);
+void ew_nanox_start_windowed(void);
+int ew_nanox_toggle_window(void);
+int ew_nanox_apply_resize(void);
 int ew_platform_closed(void);        /* Latched window-manager close request. */
 int ew_nanox_progress_key(void);     /* Poll while discarding transfer-time mouse input. */
 /* Batch only consecutive transparent glyphs with no intervening drawing. */
