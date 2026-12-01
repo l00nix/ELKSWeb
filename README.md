@@ -175,7 +175,7 @@ These are directions, not promised features or dates. JPEG decoding remains outs
 | F3 | Show/hide browser bars |
 | Escape | Exit; cancel a network load when input is polled |
 
-In WebNX under Nano-X, Alt+Enter toggles between fullscreen and a resizable window. Start in a window with `webnx -window`. The Nano-X window manager provides the title bar and close button. Ctrl+B and Ctrl+F still go Back and Forward.
+In WebNX under Nano-X, Ctrl+W toggles between fullscreen and a resizable window. Alt+Enter is also available when the keyboard driver delivers it. Shift+Tab selects the previous link or control; the direct ELKSWeb browser also accepts Ctrl+W for that. Start in a window with `webnx -window`. The Nano-X window manager provides the title bar and close button. Ctrl+B and Ctrl+F still go Back and Forward.
 
 These navigation shortcuts apply to normal page browsing. In an address or text field, Left/Right, Home/End and Backspace edit the field; select/radio controls use arrows to change choices. Escape first dismisses address editing, an open select list or a download prompt.
 
