@@ -90,6 +90,7 @@ void qa_repaint_key(int which) {
   if(dirty)draw();
 }
 void qa_shortcut(int code) {key(code);if(dirty)draw();}
+int qa_shortcut_backtab(void) {return EW_KEY_BACKTAB;}
 int qa_shortcut_inverse(void) {return inverse;}
 int qa_shortcut_chrome(void) {return chrome;}
 int qa_shortcut_focus(void) {return focused;}

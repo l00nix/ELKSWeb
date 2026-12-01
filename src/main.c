@@ -840,7 +840,8 @@ static void key(int k) {
   int max = ew_doc.height - (bottom() - top());
   unsigned n;
 #ifdef ELKSWEB_NANOX
-  if (k == EW_KEY_WINDOW_MODE) {
+  /* Ctrl-W works even when the server can only send ASCII controls. */
+  if (k == EW_CTRL('W') || k == EW_KEY_WINDOW_MODE) {
     if (ew_nanox_toggle_window()) resized();
     else message("Cannot switch window mode");
     return;
@@ -853,7 +854,9 @@ static void key(int k) {
   else if (k == EW_CTRL('V')) k = EW_KEY_F2;
   else if (k == EW_CTRL('T')) k = EW_KEY_F3;
   else if (k == EW_CTRL('N')) k = EW_KEY_TAB;
+#ifndef ELKSWEB_NANOX
   else if (k == EW_CTRL('W')) k = EW_KEY_BACKTAB;
+#endif
   else if (k == EW_CTRL('D')) {
     /* Repaint only: keep the URL, history, forms and decoded images intact. */
     dirty |= DRAW_ALL;
@@ -1387,14 +1390,18 @@ int main(int argc, char **argv) {
     else if (!strcmp(argv[i], "-help") || !strcmp(argv[i], "--help")) {
       puts(EW_APP_NAME " " EW_VERSION "\n"
 #ifdef ELKSWEB_NANOX
-           "Alt+Enter fullscreen/window\n"
+           "Ctrl-W or Alt+Enter fullscreen/window\n"
            "Usage: webnx [-video nanox|pc98] [-window] [-invert] [-noimages] [http://URL or file]\n"
 #else
            "Usage: elksweb [-video cga|ega|vga|vga-mono|tandy|pcjr] [-invert] [-noimages] [http://URL or file]\n"
 #endif
            "Ctrl-L address  Ctrl-R reload  Ctrl-D redraw  Ctrl-G help\n"
            "Ctrl-V invert/dark  Ctrl-T bars  Ctrl-B/F back/forward\n"
+#ifdef ELKSWEB_NANOX
+           "Tab/Ctrl-N next  Shift-Tab previous  Enter activate\n"
+#else
            "Tab/Ctrl-N next  Shift-Tab/Ctrl-W previous  Enter activate\n"
+#endif
            "Arrows/PgUp/PgDn scroll  Esc exit  F2/F3/F5/F6 also supported");
       return 0;
     } else if (argv[i][0] == '-') {

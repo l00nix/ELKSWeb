@@ -55,7 +55,8 @@ class Shortcuts:
         self.lib.qa_shortcut(27)
         self.ctrl('i'); self.assertEqual(self.lib.qa_shortcut_focus(), 0)
         self.ctrl('n'); self.assertEqual(self.lib.qa_shortcut_focus(), 1)
-        self.ctrl('w'); self.assertEqual(self.lib.qa_shortcut_focus(), 0)
+        self.lib.qa_shortcut(self.lib.qa_shortcut_backtab())
+        self.assertEqual(self.lib.qa_shortcut_focus(), 0)
 
     def test_help_from_http_is_local_and_history_returns_to_original(self):
         self.prepare()
@@ -114,9 +115,30 @@ class Shortcuts:
 
 
 
-class DirectShortcuts(Shortcuts, unittest.TestCase):pass
+class DirectShortcuts(Shortcuts, unittest.TestCase):
+    def test_ctrl_w_still_selects_previous_in_direct_browser(self):
+        self.prepare()
+        self.ctrl('n')
+        self.ctrl('n')
+        self.ctrl('w')
+        self.assertEqual(self.lib.qa_shortcut_focus(), 0)
+
+
 class NanoXShortcuts(Shortcuts, unittest.TestCase):
     backend = ['-DELKSWEB_NANOX']
+
+    def test_ctrl_w_and_alt_enter_share_window_toggle(self):
+        self.prepare()
+        self.ctrl('n')
+        self.ctrl('n')
+        self.ctrl('w')
+        self.assertEqual(self.lib.qa_window_width(), 320)
+        self.assertEqual(self.lib.qa_shortcut_focus(), 1)
+        self.lib.qa_window_toggle()
+        self.assertEqual(self.lib.qa_window_width(), 640)
+        self.lib.qa_window_toggle()
+        self.ctrl('w')
+        self.assertEqual(self.lib.qa_window_width(), 640)
 
     def test_toggle_reflows_cached_document_without_adding_history(self):
         with tempfile.TemporaryDirectory() as d:
