@@ -115,5 +115,34 @@ class Shortcuts:
 
 
 class DirectShortcuts(Shortcuts, unittest.TestCase):pass
-class NanoXShortcuts(Shortcuts, unittest.TestCase):backend=['-DELKSWEB_NANOX']
+class NanoXShortcuts(Shortcuts, unittest.TestCase):
+    backend = ['-DELKSWEB_NANOX']
+
+    def test_toggle_reflows_cached_document_without_adding_history(self):
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / 'page.htm'
+            f.write_text('<p>' + 'word ' * 110 + '</p>')
+            self.prepare()
+            self.assertEqual(self.lib.qa_repaint_load(('file:' + str(f)).encode()), 1)
+            starting_height = self.lib.qa_window_height()
+            starting_history = self.lib.qa_shortcut_history()
+            f.unlink()
+            self.lib.qa_window_toggle()
+            self.assertEqual(self.lib.qa_window_width(), 320)
+            self.assertGreater(self.lib.qa_window_height(), starting_height)
+            self.assertEqual(self.lib.qa_shortcut_history(), starting_history)
+            self.lib.qa_window_toggle()
+            self.assertEqual(self.lib.qa_window_width(), 640)
+            self.assertEqual(self.lib.qa_window_height(), starting_height)
+
+    def test_toggle_preserves_unsaved_form_input(self):
+        self.prepare(html=b'<form><input name=q value=seed></form>')
+        self.ctrl('n')
+        self.lib.qa_shortcut(ord('X'))
+        before = self.lib.qa_field_value()
+        self.lib.qa_window_toggle()
+        self.assertEqual(self.lib.qa_field_value(), before)
+        self.lib.qa_window_toggle()
+        self.assertEqual(self.lib.qa_field_value(), before)
+
 if __name__ == '__main__':unittest.main()

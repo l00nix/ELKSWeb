@@ -9,6 +9,45 @@
 static GR_EVENT events[16];
 static unsigned count, next, polls;
 
+static GR_WINDOW_ID active, previous;
+static GR_WM_PROPS props;
+static int last_width, last_height, deny_create;
+
+int GrOpen(void) { return 0; }
+void GrClose(void) {}
+void GrGetScreenInfo(GR_SCREEN_INFO *info)
+{
+    memset(info, 0, sizeof(*info));
+    info->cols = 640;
+    info->rows = 480;
+    info->ncolors = 16;
+}
+GR_GC_ID GrNewGC(void) { return 1; }
+void GrSetGCUseBackground(GR_GC_ID gc, GR_BOOL use) { (void)gc; (void)use; }
+GR_WINDOW_ID GrNewWindowEx(GR_WM_PROPS flags, const char *title, GR_WINDOW_ID parent,
+                          GR_COORD x, GR_COORD y, GR_SIZE w, GR_SIZE h, GR_COLOR bg)
+{
+    (void)title; (void)parent; (void)x; (void)y; (void)bg;
+    if (deny_create) return 0;
+    props = flags; last_width = w; last_height = h;
+    previous = active;
+    return ++active;
+}
+void GrDestroyWindow(GR_WINDOW_ID w) { assert(w == previous); }
+void GrMapWindow(GR_WINDOW_ID w) { assert(w == active); }
+void GrSetFocus(GR_WINDOW_ID w) { assert(w == active); }
+void GrSelectEvents(GR_WINDOW_ID w, GR_EVENT_MASK mask)
+{
+    assert(w == active);
+    assert(mask & GR_EVENT_MASK_CLOSE_REQ);
+    assert(!!(mask & GR_EVENT_MASK_UPDATE) == !(props & GR_WM_PROPS_NODECORATE));
+}
+void GrResizeWindow(GR_WINDOW_ID w, GR_SIZE width, GR_SIZE height)
+{
+    assert(w == active);
+    last_width = width; last_height = height;
+}
+
 void GrCheckNextEvent(GR_EVENT *event)
 {
     ++polls;
@@ -119,10 +158,47 @@ int main(void)
     assert(mouse.buttons == EW_MOUSE_LEFT && !mouse.pressed && !mouse.released);
     queue_reset();
 
+    assert(ew_platform_init(NULL) == 0);
+    assert(ew_screen_width == 640 && ew_screen_height == 480);
+    event = push(GR_EVENT_TYPE_KEY_DOWN);
+    event->keystroke.wid = active;
+    event->keystroke.ch = MWKEY_ENTER;
+    event->keystroke.modifiers = MWKMOD_LALT;
+    assert(ew_getkey() == EW_KEY_WINDOW_MODE);
+    event = push(GR_EVENT_TYPE_KEY_DOWN);
+    event->keystroke.wid = active;
+    event->keystroke.ch = MWKEY_ENTER;
+    assert(ew_getkey() == EW_KEY_ENTER);
+    event = push(GR_EVENT_TYPE_KEY_DOWN);
+    event->keystroke.wid = active;
+    event->keystroke.ch = 0x8d;
+    assert(ew_getkey() == EW_KEY_WINDOW_MODE);
+    assert(ew_nanox_toggle_window());
+    assert((props & GR_WM_PROPS_CLOSEBOX) && ew_screen_width == 480);
+    event = push(GR_EVENT_TYPE_UPDATE);
+    event->update.wid = active;
+    event->update.utype = GR_UPDATE_SIZE;
+    event->update.width = 320; event->update.height = 200;
+    assert(ew_getkey() == EW_KEY_NONE);
+    assert(ew_screen_width == 480 && ew_nanox_apply_resize());
+    assert(ew_screen_width == 320 && ew_screen_height == 200);
+    assert(!ew_nanox_apply_resize());
+    deny_create = 1;
+    assert(!ew_nanox_toggle_window() && ew_screen_width == 320);
+    deny_create = 0;
+    assert(ew_nanox_toggle_window() && ew_screen_width == 640);
+    assert(ew_nanox_toggle_window() && ew_screen_width == 320);
+    event = push(GR_EVENT_TYPE_CLOSE_REQ);
+    event->general.wid = previous;
+    assert(ew_getkey() == EW_KEY_NONE && !ew_platform_closed());
+    queue_reset();
+
     /* A close request cannot be mistaken for a modal Escape cancellation:
      * the application can inspect the latched flag independently. */
-    push(GR_EVENT_TYPE_MOUSE_POSITION);
-    push(GR_EVENT_TYPE_CLOSE_REQ);
+    event = push(GR_EVENT_TYPE_MOUSE_POSITION);
+    event->mouse.wid = active;
+    event = push(GR_EVENT_TYPE_CLOSE_REQ);
+    event->general.wid = active;
     assert(ew_nanox_progress_key() == EW_KEY_ESC);
     assert(ew_platform_closed() && ew_platform_closed());
     assert(!ew_mouse_read(&mouse));

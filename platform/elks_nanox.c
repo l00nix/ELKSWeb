@@ -13,6 +13,10 @@
 
 int ew_screen_width, ew_screen_height, ew_pixel_aspect = 1, ew_color;
 static GR_WINDOW_ID window;
+static int desktop_w, desktop_h, window_w, window_h;
+static int resize_w, resize_h, windowed, start_windowed;
+#define MIN_WINDOW_W 240
+#define MIN_WINDOW_H 120
 static GR_GC_ID gc;
 static int clip_right, clip_top, clip_bottom, color = -1;
 static int exposed, closed, pending_mouse;
@@ -58,6 +62,65 @@ static void foreground(int ink)
     GrSetGCForeground(gc, palette[ink]);
 }
 
+void ew_nanox_start_windowed(void) { start_windowed = 1; }
+
+static void dimensions(int w, int h)
+{
+    ew_screen_width = w;
+    ew_screen_height = h;
+    ew_clip(w, 0, h);
+}
+
+static int set_window(int decorated)
+{
+    int w = decorated ? window_w : desktop_w;
+    int h = decorated ? window_h : desktop_h;
+    GR_WM_PROPS props = decorated ?
+        GR_WM_PROPS_APPFRAME | GR_WM_PROPS_CAPTION | GR_WM_PROPS_CLOSEBOX |
+        GR_WM_PROPS_NOAUTOMOVE | GR_WM_PROPS_NOAUTORESIZE : GR_WM_PROPS_NODECORATE;
+    GR_WINDOW_ID old = window;
+    GR_WINDOW_ID next = GrNewWindowEx(props, EW_APP_NAME, GR_ROOT_WINDOW_ID,
+                                      decorated ? 8 : 0, decorated ? 24 : 0,
+                                      w, h, GR_RGB(0,0,0));
+    if (!next) return 0;
+    window = next;
+    windowed = decorated;
+    resize_w = resize_h = 0;
+    pending_mouse = 0;
+    dimensions(w, h);
+    if (old) GrDestroyWindow(old);
+    GrMapWindow(window);
+    GrSelectEvents(window, GR_EVENT_MASK_EXPOSURE | GR_EVENT_MASK_KEY_DOWN |
+                   GR_EVENT_MASK_MOUSE_POSITION | GR_EVENT_MASK_BUTTON_DOWN |
+                   GR_EVENT_MASK_BUTTON_UP | GR_EVENT_MASK_CLOSE_REQ |
+                   (decorated ? GR_EVENT_MASK_UPDATE : 0));
+    GrSetFocus(window);
+    return 1;
+}
+
+int ew_nanox_toggle_window(void)
+{
+    return set_window(!windowed);
+}
+
+int ew_nanox_apply_resize(void)
+{
+    int w = resize_w, h = resize_h;
+    resize_w = resize_h = 0;
+    if (!windowed || !w || !h)
+        return 0;
+    window_w = w < MIN_WINDOW_W ? MIN_WINDOW_W :
+        w > desktop_w - 16 ? desktop_w - 16 : w;
+    window_h = h < MIN_WINDOW_H ? MIN_WINDOW_H :
+        h > desktop_h - 32 ? desktop_h - 32 : h;
+    if (w != window_w || h != window_h)
+        GrResizeWindow(window, window_w, window_h);
+    if (window_w == ew_screen_width && window_h == ew_screen_height)
+        return 0;
+    dimensions(window_w, window_h);
+    return 1;
+}
+
 int ew_platform_init(const char *mode)
 {
     GR_SCREEN_INFO info;
@@ -78,26 +141,18 @@ int ew_platform_init(const char *mode)
         close_connection();
         return -1;
     }
-    ew_screen_width = info.cols;
-    ew_screen_height = info.rows;
+    desktop_w = info.cols;
+    desktop_h = info.rows;
+    window_w = desktop_w * 3 / 4;
+    window_h = desktop_h * 3 / 4;
     ew_color = info.ncolors >= 16;
-    ew_clip(ew_screen_width, 0, ew_screen_height);
-    window = GrNewWindowEx(GR_WM_PROPS_NODECORATE, EW_APP_NAME, GR_ROOT_WINDOW_ID,
-                           0, 0, ew_screen_width, ew_screen_height, GR_RGB(0,0,0));
     gc = GrNewGC();
-    if (!window || !gc) {
+    if (!gc || !set_window(start_windowed)) {
         error = "cannot create Nano-X window";
         close_connection();
         return -1;
     }
     GrSetGCUseBackground(gc, GR_FALSE);
-    /* The initial draw covers the new window; avoid queuing a duplicate
-     * map exposure, but handle all subsequent exposures normally. */
-    GrMapWindow(window);
-    GrSelectEvents(window, GR_EVENT_MASK_EXPOSURE | GR_EVENT_MASK_KEY_DOWN |
-                   GR_EVENT_MASK_MOUSE_POSITION | GR_EVENT_MASK_BUTTON_DOWN |
-                   GR_EVENT_MASK_BUTTON_UP | GR_EVENT_MASK_CLOSE_REQ);
-    GrSetFocus(window);
     lifecycle_log("window ready", -1);
     return 0;
 }
@@ -123,6 +178,11 @@ int ew_platform_closed(void) { return closed; }
 
 static int translate(GR_KEY key, GR_KEYMOD modifiers)
 {
+    /* The ELKS IBM console encodes Alt+Return as CR with its high bit set. */
+    if (key == 0x8d && !modifiers) return EW_KEY_WINDOW_MODE;
+    if (key == MWKEY_ENTER && (modifiers & MWKMOD_ALT) &&
+        !(modifiers & (MWKMOD_CTRL | MWKMOD_SHIFT | MWKMOD_ALTGR)))
+        return EW_KEY_WINDOW_MODE;
     if (key >= MWKEY_F1 && key <= MWKEY_F10)
         return EW_KEY_F1 + key - MWKEY_F1;
     switch (key) {
@@ -174,17 +234,30 @@ int ew_getkey(void)
      * not leave an asynchronous reply behind. */
     GrCheckNextEvent(&event);
     switch (event.type) {
-    case GR_EVENT_TYPE_EXPOSURE: exposed = 1; break;
+    case GR_EVENT_TYPE_EXPOSURE:
+        if (event.exposure.wid == window) exposed = 1;
+        break;
+    case GR_EVENT_TYPE_UPDATE:
+        if (windowed && event.update.wid == window &&
+            event.update.utype == GR_UPDATE_SIZE) {
+            resize_w = event.update.width;
+            resize_h = event.update.height;
+        }
+        break;
     case GR_EVENT_TYPE_CLOSE_REQ:
+        if (event.general.wid != window) break;
         closed = 1;
         return EW_KEY_ESC;
     case GR_EVENT_TYPE_KEY_DOWN:
+        if (event.keystroke.wid != window) break;
         return translate(event.keystroke.ch, event.keystroke.modifiers);
     case GR_EVENT_TYPE_MOUSE_POSITION:
+        if (event.mouse.wid != window) break;
         mouse_event(event.mouse.x, event.mouse.y, event.mouse.buttons);
         break;
     case GR_EVENT_TYPE_BUTTON_DOWN:
     case GR_EVENT_TYPE_BUTTON_UP:
+        if (event.button.wid != window) break;
         mouse_event(event.button.x, event.button.y, event.button.buttons);
         break;
     }

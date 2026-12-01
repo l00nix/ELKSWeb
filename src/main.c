@@ -814,9 +814,38 @@ static void activate(void) {
       load(url, ew_doc.forms[l->form - 1].post ? post : NULL, 1);
   }
 }
+#ifdef ELKSWEB_NANOX
+static void resized(void) {
+  int max;
+  /* Preserve live form values and selection; ordinary documents reflow
+   * using the already cached source, never by reissuing a request. */
+  if (*current && !download_edit && !ew_doc.form_count) {
+    if (ew_document_type == EW_CONTENT_TEXT) ew_parse_text_source(current);
+    else if (ew_document_type == EW_CONTENT_IMAGE) ew_parse_image_source(current);
+    else if (ew_document_type == EW_CONTENT_HTML) ew_parse_source(current);
+    if (focused >= ew_doc.link_count) focused = -1;
+  }
+  measure_page();
+  max = ew_doc.height - (bottom() - top());
+  if (max < 0) max = 0;
+  if (scroll > max) scroll = max;
+  max = page_width - PW;
+  if (hscroll > max) hscroll = max;
+  hovered = -1;
+  scroll_drag = 0;
+  dirty |= DRAW_ALL;
+}
+#endif
 static void key(int k) {
   int max = ew_doc.height - (bottom() - top());
   unsigned n;
+#ifdef ELKSWEB_NANOX
+  if (k == EW_KEY_WINDOW_MODE) {
+    if (ew_nanox_toggle_window()) resized();
+    else message("Cannot switch window mode");
+    return;
+  }
+#endif
   /* Do not use Ctrl-I/H: they are indistinguishable from Tab/Backspace.
    * Aliases take the existing paths, including modal editing behaviour. */
   if (k == EW_CTRL('L')) k = EW_KEY_F6;
@@ -1349,12 +1378,17 @@ int main(int argc, char **argv) {
       inverse = 1;
     else if (!strcmp(argv[i], "-video") && i+1<argc)
       video_mode=argv[++i];
+#ifdef ELKSWEB_NANOX
+    else if (!strcmp(argv[i], "-window"))
+      ew_nanox_start_windowed();
+#endif
     else if (!strcmp(argv[i], "-noimages"))
       load_images = 0;
     else if (!strcmp(argv[i], "-help") || !strcmp(argv[i], "--help")) {
       puts(EW_APP_NAME " " EW_VERSION "\n"
 #ifdef ELKSWEB_NANOX
-           "Usage: webnx [-video nanox|pc98] [-invert] [-noimages] [http://URL or file]\n"
+           "Alt+Enter fullscreen/window\n"
+           "Usage: webnx [-video nanox|pc98] [-window] [-invert] [-noimages] [http://URL or file]\n"
 #else
            "Usage: elksweb [-video cga|ega|vga|vga-mono|tandy|pcjr] [-invert] [-noimages] [http://URL or file]\n"
 #endif
@@ -1397,6 +1431,7 @@ int main(int argc, char **argv) {
   load(url, NULL, 1);
   while (!stopping) {
 #ifdef ELKSWEB_NANOX
+    if (ew_nanox_apply_resize()) resized();
     if (ew_platform_exposed()) dirty |= DRAW_FRAME;
 #endif
     if (dirty)
