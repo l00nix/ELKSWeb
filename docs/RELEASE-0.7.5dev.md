@@ -1,6 +1,8 @@
-# ELKSWeb and WebNX 0.7.5dev
+# ELKSWeb and WebNX 0.7.5dev2
 
-This development candidate adds `webnet` and a shared offline low-memory guide. The browser engine, shared assets and HP/PPC input/display fixes remain based on 0.7. Both browser binaries report `0.7.5dev`; the colour-demo title is also updated from its stale 0.6 label.
+This second 0.7.5dev build includes [Astrobleem's window-mode contribution](https://github.com/l00nix/ELKSWeb/pull/23). Start with `webnx -window` under a Nano-X window manager such as NXDSKTOP. Ctrl+W switches between windowed and fullscreen mode. Alt+Enter is optional when the keyboard driver supports it. Shift+Tab still selects the previous link and Ctrl+F still goes forward. The window manager supplies its decorations and close button.
+
+This build retains the `webnet` helper and offline low-memory guide. PPC and HP physical checks for the window-mode candidate are pending.
 
 ## Changes
 
@@ -24,7 +26,7 @@ webnx --version
 webnet --version
 ```
 
-All three report 0.7.5dev. The combined package upgrades the normal installation paths, so keep a separate copy of 0.7 if you want side-by-side testing. Upstream EPT availability depends on its recipe PR being merged and built. This build contains no new EMS/XMS storage, UMB support, protected-mode qualification or 512 KB online-browsing claim.
+All three report 0.7.5dev2. The combined package upgrades the normal installation paths, so keep a separate copy of 0.7 if you want side-by-side testing. Upstream EPT availability depends on its recipe PR being merged and built. This build contains no new EMS/XMS storage, UMB support, protected-mode qualification or 512 KB online-browsing claim.
 
 ## Preserved behavior
 

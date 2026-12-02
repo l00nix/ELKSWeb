@@ -9,7 +9,7 @@ case "$1" in
     echo "Run from the local shell with networking stopped."
     exit 0 ;;
 --version)
-    echo "webnet 0.7.5dev"
+    echo "webnet 0.7.5dev2"
     exit 0 ;;
 esac
 if test "$#" -gt 3; then
