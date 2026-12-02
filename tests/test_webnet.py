@@ -99,7 +99,7 @@ class WebnetTests(unittest.TestCase):
     def test_help_version_without_configuration(self):
         self.cfg.unlink()
         self.assertEqual(self.run_helper("--help").returncode, 0)
-        self.assertEqual(self.run_helper("--version").stdout.strip(), "webnet 0.7.5dev")
+        self.assertEqual(self.run_helper("--version").stdout.strip(), "webnet 0.7.5dev2")
         self.assertFalse(self.calls.exists())
 
     def test_bad_arguments_do_not_start_network(self):
