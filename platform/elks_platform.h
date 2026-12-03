@@ -55,6 +55,7 @@ const char *ew_platform_error(void);
 void ew_platform_shutdown(void);
 int ew_getkey(void);                 /* Nonblocking; zero means no key. */
 #ifdef ELKSWEB_NANOX
+int ew_nanox_init_window(const char *mode, const char *title);
 int ew_platform_exposed(void);
 int ew_platform_closed(void);        /* Latched window-manager close request. */
 int ew_nanox_progress_key(void);     /* Poll while discarding transfer-time mouse input. */
@@ -63,6 +64,12 @@ void ew_nanox_text_begin(void);
 void ew_nanox_text_end(void);
 void ew_nanox_glyph(int x, int y, const unsigned char *glyph, int advance,
                     int height, int fg, int bg, int bold, int italic);
+/* Stage a clipped image rectangle offscreen. Returns the number of rows that
+ * fit in one copy, or zero to keep drawing directly. Present advances the
+ * staging origin to the next band; end releases the scratch pixmap. */
+int ew_nanox_image_begin(int x, int y, int width, int height);
+void ew_nanox_image_present(int height);
+void ew_nanox_image_end(void);
 #endif
 
 #define EW_MOUSE_LEFT 1

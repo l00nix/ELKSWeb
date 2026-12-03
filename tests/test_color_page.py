@@ -44,6 +44,9 @@ int ew_body_char_width(unsigned char c,int bold) {(void)c;(void)bold;return 8;}
 void ew_body_draw(int x,int y,unsigned char c,int f,int b,int bold,int italic)
 {(void)x;(void)y;(void)c;(void)f;(void)b;(void)bold;(void)italic;}
 void ew_pixel(int x,int y,int color) {(void)x;(void)y;(void)color; ++bad_rows;}
+void ew_fillrect(int x,int y,int w,int h,int color) {
+  int row,col;for(row=0;row<h;++row)for(col=0;col<w;++col)ew_pixel(x+col,y+row,color);
+}
 /* The driver contract: x,y on screen, row starts at nibble x&1. */
 void ew_row4(int x,int y,const unsigned char *line,const unsigned char *mask,int width) {
   int i;
@@ -72,7 +75,7 @@ unsigned char *color_draw(unsigned width,unsigned height,int x,int y,int top,int
   struct ew_run r;
   memset(&r,0,sizeof(r)); r.kind=EW_RUN_IMAGE; r.n=width; r.w=height;
   memset(frame,0xee,sizeof(frame)); clip_right=right;
-  ew_image_draw(&r,x,y,top,bottom,0);
+  ew_image_draw(&r,x,y,right,top,bottom,0,0,0);
   return frame;
 }
 '''

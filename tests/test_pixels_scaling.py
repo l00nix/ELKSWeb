@@ -41,6 +41,9 @@ void ew_pixel(int x,int y,int color) {
   if(x<0 || x>=640 || y<0 || y>=200) { ++outside; return; }
   frame[y*640+x]=(unsigned char)color;
 }
+void ew_fillrect(int x,int y,int w,int h,int color) {
+  int row,col;for(row=0;row<h;++row)for(col=0;col<w;++col)ew_pixel(x+col,y+row,color);
+}
 void pixels_prepare(unsigned width,unsigned height,int transparent) {
   unsigned x,y;
   struct ew_gif *g;
@@ -62,7 +65,7 @@ int pixels_compare(unsigned width,unsigned height,int x,int y,int top,int bottom
   struct ew_gif *g=&images[0];
   memset(&r,0,sizeof(r));r.kind=EW_RUN_IMAGE;r.n=width;r.w=height;
   memset(frame,2,sizeof(frame));memset(reference,2,sizeof(reference));calls=outside=0;
-  ew_image_draw(&r,x,y,top,bottom,inverse);
+  ew_image_draw(&r,x,y,640,top,bottom,inverse,0,0);
   for(row=0;row<height;++row) {
     long dy=(long)y+row;
     if(dy<top || dy>=bottom || dy<0 || dy>=200)continue;

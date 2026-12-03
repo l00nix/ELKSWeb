@@ -132,12 +132,12 @@ class RepaintRegions(unittest.TestCase):
                 self.assertEqual(self.lib.qa_repaint_load(path), 1)
                 self.reset()
                 self.lib.qa_repaint_key(7)  # F3, hide chrome
-                self.assertEqual(self.lib.qa_repaint_clears(), 1)
+                self.assertEqual(self.lib.qa_repaint_clears(), 0)
                 self.assertEqual(self.count(0, 0, left, height), left * height)
                 self.assertEqual(self.count(640-left, 0, 640, height), left * height)
-                self.assertGreater(self.count(left, 0, 640-left, 1), 640-2*left)
-                self.assertGreater(self.count(left, height-1, 640-left, height),
-                                   640-2*left)
+                self.assertEqual(self.count(left, 0, 640-left, 1), 640-2*left)
+                self.assertEqual(self.count(left, height-1, 640-left, height),
+                                 640-2*left)
                 self.reset()
                 self.lib.qa_repaint_key(1)  # PgDn must not redraw a fitted image.
                 self.lib.qa_repaint_hover(20, 20)

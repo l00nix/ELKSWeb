@@ -42,7 +42,7 @@ unsigned alt_flags(unsigned i) {return ew_doc.links[i].flags;}
 unsigned alt_render(unsigned i,int x,int y,int top,int bottom) {
   count=0;memset(frame,0,sizeof(frame));
   clip_top=top<0?0:top;clip_bottom=bottom>200?200:bottom;
-  ew_image_draw(&ew_doc.runs[i],x,y,top,bottom,0);return count;
+  ew_image_draw(&ew_doc.runs[i],x,y,640,top,bottom,0,0,0);return count;
 }
 unsigned alt_bad_pixels(void) {
   unsigned bad=0;int x,y;

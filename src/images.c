@@ -1,5 +1,9 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 #include "../image/gif.h"
+#ifdef ELKSWEB_NANOX
+#include "../image/gifanim.h"
+#include <sys/time.h>
+#endif
 #include "../image/dimensions.h"
 #include "../font/body_font.h"
 #include "elks_platform.h"
@@ -86,8 +90,24 @@ int ew_image_raster_size(const char *url, unsigned *width, unsigned *height) {
   *height = images[i].height;
   return *width && *height;
 }
+#ifdef ELKSWEB_NANOX
+static struct ew_gif_anim *animation;
+static unsigned char EW_FAR *animation_source;
+static unsigned frame_delay;
+static unsigned long frame_started;
+static int timer_started;
+
+static void end_animation(void) {
+  ew_gif_anim_close(animation); animation=NULL;
+  ew_far_free(animation_source); animation_source=NULL;
+  timer_started=0;
+}
+#endif
 void ew_images_clear(void) {
   unsigned i;
+#ifdef ELKSWEB_NANOX
+  end_animation();
+#endif
   for (i = 0; i < image_count; i++) ew_gif_free(&images[i]);
   image_count = 0;
   document_error[0] = 0;
@@ -101,6 +121,9 @@ void ew_images_clear(void) {
 #ifndef EW_PNG_HELPER
 #define EW_PNG_HELPER "/lib/web/pngdecode"
 #define EW_JPEG_HELPER "/lib/web/jpgdecode"
+#endif
+#ifndef EW_STILL_HELPER
+#define EW_STILL_HELPER "/lib/web/stilldecode"
 #endif
 static int helper_read(int fd, unsigned char *p, unsigned size)
 {
@@ -191,7 +214,7 @@ finish:
 }
 #endif
 
-int ew_images_load_document(const char *url) {
+static int load_document_pixels(const char *url,int animate) {
   static unsigned char header[512];
   unsigned char EW_FAR *compressed;
   unsigned i, amount, head, width=0, height=0;
@@ -206,7 +229,9 @@ int ew_images_load_document(const char *url) {
   known=ew_image_dimensions(header,head,&width,&height);
   gif=head>=6 && !memcmp(header,"GIF8",4) &&
       (header[4]=='7' || header[4]=='9') && header[5]=='a';
-  image_urls=ew_far_alloc((unsigned long)IMAGE_LIMIT*EW_URL);
+  /* Standalone mode cannot navigate or append inline images. Keep only its
+   * one cache key instead of allocating all eight full-length URL slots. */
+  image_urls=ew_far_alloc(animate ? strlen(url)+1U : (unsigned long)IMAGE_LIMIT*EW_URL);
   if (!image_urls) return document_fail("Not enough memory for image URL");
   ew_copy_to_far(image_urls,url,strlen(url)+1);
   image_count=1;
@@ -217,9 +242,21 @@ int ew_images_load_document(const char *url) {
   if (!gif) {
     const char *helper = known && head >= 8 && !memcmp(header, "\211PNG\r\n\032\n", 8)
                          ? EW_PNG_HELPER : head >= 2 && header[0] == 255 && header[1] == 216
-                         ? EW_JPEG_HELPER : NULL;
-    if (helper && !helper_preview(helper, &natural_width[0], &natural_height[0], &images[0]))
-      return 0;
+                         ? EW_JPEG_HELPER : (head>=2 && header[0]=='B' && header[1]=='M') ||
+                           (head>=4 && header[0]==10 && header[1]==5 && header[2]==1)
+                         ? EW_STILL_HELPER : NULL;
+    if (helper) {
+      if (access(helper, X_OK)) {
+        char missing[96];
+        snprintf(missing,sizeof(missing),"Preview unavailable; install %s",helper);
+        document_fail(missing);
+        return known ? 1 : -1;
+      }
+      if (!helper_preview(helper, &natural_width[0], &natural_height[0], &images[0]))
+        return 0;
+      document_fail("Image preview failed (unsupported data, display or memory limit)");
+      return known ? 1 : -1;
+    }
   }
 #endif
   if (known && !gif) {
@@ -242,6 +279,15 @@ int ew_images_load_document(const char *url) {
     return document_fail(ew_source_error());
   }
   known=ew_image_dimensions(compressed,amount,&natural_width[0],&natural_height[0]);
+#ifdef ELKSWEB_NANOX
+  if (animate && gif && ew_color &&
+      (animation=ew_gif_anim_open(compressed,amount,&images[0],&frame_delay)) != NULL) {
+    animation_source=compressed;
+    return 0;
+  }
+#else
+  (void)animate;
+#endif
   result=decode(compressed,amount,&images[0]);
   ew_far_free(compressed);
   if (result==EW_GIF_OK) return 0;
@@ -250,6 +296,32 @@ int ew_images_load_document(const char *url) {
               "Unrecognized or incomplete image document");
   return known ? 1 : -1;
 }
+int ew_images_load_document(const char *url) {
+  return load_document_pixels(url,0);
+}
+#ifdef ELKSWEB_NANOX
+int ew_images_load_viewer(const char *url) {
+  return load_document_pixels(url,1);
+}
+/* Called after painting and checking input. Start counting after a draw or
+ * menu dismissal rather than trying to catch up through a backlog of frames. */
+int ew_animation_tick(struct ew_gif_rect *rect) {
+  struct timeval tv;
+  unsigned long now;
+  int result;
+  if (!animation || gettimeofday(&tv,NULL)) return 0;
+  now=(unsigned long)tv.tv_sec*1000UL+(unsigned long)tv.tv_usec/1000UL;
+  if (!timer_started) {
+    frame_started=now; timer_started=1;
+    return 0;
+  }
+  if (now-frame_started < frame_delay) return 0;
+  timer_started=0;
+  result=ew_gif_anim_step(animation,&images[0],rect,&frame_delay);
+  if (result<=0) end_animation();
+  return result;
+}
+#endif
 /* Spill file for unknown lengths or a failed direct allocation; opened lazily so
  * the common sized response never touches /tmp. */
 static char spill_path[40];
@@ -489,9 +561,29 @@ void ew_image_fit(unsigned width, unsigned height, unsigned box_w,
   if (!*w) *w = 1;
   if (!*h) *h = 1;
 }
-void ew_image_draw_box(const struct ew_run EW_FAR *r, int x, int y,
-                       int top, int bottom, int inverse,
-                       unsigned width, unsigned height) {
+#ifdef ELKSWEB_NANOX
+/* Vertically enlarged images repeat the same scaled source row. Draw each
+ * visible colour run once as a rectangle, not once per destination row. */
+static void image_draw_repeat4(int x, int y, const unsigned char *line,
+                              const unsigned char *mask, unsigned width,
+                              unsigned rows) {
+  unsigned i, start=0, phase=x&1;
+  int last=-1, ink;
+  for (i=0;i<width;++i) {
+    unsigned n=phase+i;
+    ink=(!mask || (mask[i>>3]&(0x80U>>(i&7)))) ?
+         (line[n>>1]>>((n&1) ? 0 : 4))&15 : -1;
+    if (ink==last) continue;
+    if (last>=0) ew_fillrect(x+(int)start,y,i-start,rows,last);
+    start=i;
+    last=ink;
+  }
+  if (last>=0) ew_fillrect(x+(int)start,y,width-start,rows,last);
+}
+#endif
+static void image_draw_rows(const struct ew_gif *image, int x, int y,
+                            int left, int right, int top, int bottom, int inverse,
+                            unsigned width, unsigned height) {
   unsigned row, col, sy, sx, first_row, last_row, first_col, last_col;
   unsigned start_sx, start_error, x_error, y_error, x_step, y_step;
   unsigned x_remainder, y_remainder, previous_row=65535U;
@@ -499,21 +591,10 @@ void ew_image_draw_box(const struct ew_run EW_FAR *r, int x, int y,
   unsigned long scaled;
   int screen_x, screen_y, reduce, color;
   unsigned end_y;
-  struct ew_gif *image;
-  if (top<0) top=0;
-  if (bottom>EW_SCREEN_HEIGHT) bottom=EW_SCREEN_HEIGHT;
-  if (!width || !height || top>=bottom || y>=bottom ||
-      (long)y+height<=top || x>=EW_SCREEN_WIDTH || (long)x+width<=0)
-    return;
-  if (r->style >= image_count || !images[r->style].pixels) {
-    image_placeholder(r,x,y,top,bottom,inverse);
-    return;
-  }
-  image = &images[r->style];
   reduce=image->depth!=4 &&
          (image->width>width || image->height/(unsigned)ew_pixel_aspect>height);
-  first_col=x<0 ? (unsigned)(-(long)x) : 0;
-  last_col=(long)x+width>EW_SCREEN_WIDTH ? (unsigned)(EW_SCREEN_WIDTH-(long)x) : width;
+  first_col=x<left ? (unsigned)(left-(long)x) : 0;
+  last_col=(long)x+width>right ? (unsigned)(right-(long)x) : width;
   first_row=y<top ? (unsigned)(top-(long)y) : 0;
   last_row=(long)y+height>bottom ? (unsigned)(bottom-(long)y) : height;
   /* Division is confined to setup. The quotient/remainder recurrence is
@@ -539,7 +620,7 @@ void ew_image_draw_box(const struct ew_run EW_FAR *r, int x, int y,
     }
     sx=start_sx;
     x_error=start_error;
-    screen_x=x<0 ? 0 : x;
+    screen_x=x<left ? left : x;
     if (image->depth==4) {
       /* Assemble the row in near memory at the display's nibble phase, then
        * hand it to the driver as whole bytes. */
@@ -582,6 +663,20 @@ void ew_image_draw_box(const struct ew_run EW_FAR *r, int x, int y,
         else x_error+=x_remainder;
         }
       }
+#ifdef ELKSWEB_NANOX
+      if (!y_step && y_remainder) {
+        unsigned span=1U+(height-1U-y_error)/y_remainder;
+        if (span>last_row-row) span=last_row-row;
+        if (span>1) {
+          image_draw_repeat4(screen_x,screen_y,bits,cover ? opacity : NULL,count,span);
+          /* Advance across the repeated rows; next_row advances the last. */
+          y_error+=(span-1U)*y_remainder;
+          row+=span-1U;
+          screen_y+=span-1U;
+          goto next_row;
+        }
+      }
+#endif
       ew_row4(screen_x,screen_y,bits,cover ? opacity : NULL,count);
       goto next_row;
     }
@@ -625,7 +720,79 @@ next_row:
     } else y_error+=y_remainder;
   }
 }
-void ew_image_draw(const struct ew_run EW_FAR *r, int x, int y, int top,
-                   int bottom, int inverse) {
-  ew_image_draw_box(r,x,y,top,bottom,inverse,r->n,r->w);
+
+/* Render only the visible destination. Scaling retains its original x/y
+ * phase even when only an exposure strip, a zoomed crop, or GIF damage
+ * falls in this rectangle. Background is known because image boxes occupy
+ * their own part of the page: never read a possibly obscured window back. */
+static void image_draw_region(const struct ew_run EW_FAR *r, int x, int y,
+                       int left, int right, int top, int bottom, int inverse,
+                       unsigned width, unsigned height, int bg, int clear) {
+  const struct ew_gif *image;
+  long xend=(long)x+width, yend=(long)y+height;
+  if (left<x) left=x;
+  if (left<0) left=0;
+  if (right>EW_SCREEN_WIDTH) right=EW_SCREEN_WIDTH;
+  if (right>xend) right=(int)xend;
+  if (top<y) top=y;
+  if (top<0) top=0;
+  if (bottom>EW_SCREEN_HEIGHT) bottom=EW_SCREEN_HEIGHT;
+  if (bottom>yend) bottom=(int)yend;
+  if (!width || !height || left>=right || top>=bottom) return;
+  if (r->style >= image_count || !images[r->style].pixels) {
+    if (clear) ew_fillrect(left,top,right-left,bottom-top,bg);
+    image_placeholder(r,x,y,top,bottom,inverse);
+    return;
+  }
+  image = &images[r->style];
+#ifdef ELKSWEB_NANOX
+  {
+    int band=ew_nanox_image_begin(left,top,right-left,bottom-top);
+    while (band) {
+      int end=bottom-top<band ? bottom : top+band;
+      if (image->opacity) ew_fillrect(left,top,right-left,end-top,bg);
+      image_draw_rows(image,x,y,left,right,top,end,inverse,width,height);
+      ew_nanox_image_present(end-top);
+      top=end;
+      if (top==bottom) {
+        ew_nanox_image_end();
+        return;
+      }
+    }
+  }
+#endif
+  if (clear && image->opacity) ew_fillrect(left,top,right-left,bottom-top,bg);
+  image_draw_rows(image,x,y,left,right,top,bottom,inverse,width,height);
+}
+
+void ew_image_draw_box(const struct ew_run EW_FAR *r, int x, int y,
+                       int top, int bottom, int inverse, unsigned width, unsigned height,
+                       int bg) {
+  image_draw_region(r,x,y,0,EW_SCREEN_WIDTH,top,bottom,inverse,width,height,bg,1);
+}
+#ifdef ELKSWEB_NANOX
+/* Nearest-neighbour sampling uses floor(dest * source / display).
+ * The inverse dirty bounds must round up at both exclusive endpoints. */
+static unsigned map_edge(unsigned pos,unsigned dst,unsigned src) {
+  return (unsigned)(((unsigned long)pos*dst+src-1)/src);
+}
+void ew_animation_draw(const struct ew_run EW_FAR *r, int x, int y,
+                       unsigned w,unsigned h,const struct ew_gif_rect *d,int bg) {
+  int x0,x1,y0,y1;
+  unsigned sw=images[0].width,sh=images[0].height;
+  if (!sw || !sh || !d->w || !d->h) return;
+  x0=x+(int)map_edge(d->x,w,sw); x1=x+(int)map_edge(d->x+d->w,w,sw);
+  y0=y+(int)map_edge(d->y,h,sh); y1=y+(int)map_edge(d->y+d->h,h,sh);
+  if (x0<0) x0=0;
+  if (x1>EW_SCREEN_WIDTH) x1=EW_SCREEN_WIDTH;
+  if (y0<0) y0=0;
+  if (y1>EW_SCREEN_HEIGHT) y1=EW_SCREEN_HEIGHT;
+  if (x0>=x1 || y0>=y1) return;
+  ew_clip(EW_SCREEN_WIDTH,0,EW_SCREEN_HEIGHT);
+  image_draw_region(r,x,y,x0,x1,y0,y1,0,w,h,bg,1);
+}
+#endif
+void ew_image_draw(const struct ew_run EW_FAR *r, int x, int y, int right, int top,
+                   int bottom, int inverse, int bg, int clear) {
+  image_draw_region(r,x,y,0,right,top,bottom,inverse,r->n,r->w,bg,clear);
 }

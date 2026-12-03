@@ -4,6 +4,9 @@
 #include "../font/font.h"
 #include "elks_platform.h"
 #include "elksweb.h"
+#ifdef ELKSWEB_NANOX
+#include "../image/gifanim.h"
+#endif
 #include "version.h"
 #include <signal.h>
 #include <stdio.h>
@@ -53,6 +56,27 @@ static const char * const standalone_menu[] =
 static const char viewer_keys[] = {'0', '1', '+', '-'};
 #define VIEW_LIMIT 4096U
 static volatile int stopping;
+#ifdef ELKSWEB_NANOX
+static const char *viewer_title;
+static struct ew_run viewer_run;  /* No HTML form, URL bank, text or run allocation. */
+/* Plain local paths only: HTTP URLs and explicit file: URLs still use normal
+ * browser navigation. Keep path bytes (including spaces, #, and ..) literal. */
+static const char *image_arg_title(const char *path) {
+  const char *base, *ext;
+  static const char *const suffix[] = {"gif","png","jpeg","jpg","bmp","pcx"};
+  unsigned i, j;
+  if (!path || ew_url_scheme(path)) return NULL;
+  base = strrchr(path, '/');
+  base = base ? base+1 : path;
+  ext = strrchr(base, '.');
+  if (!ext) return NULL;
+  for (i=0; i<sizeof(suffix)/sizeof(suffix[0]); i++) {
+    for (j=0; suffix[i][j] && ((unsigned char)ext[1+j]|32)==suffix[i][j]; j++) {}
+    if (!suffix[i][j] && !ext[1+j]) return base;
+  }
+  return NULL;
+}
+#endif
 extern int ew_fetch_truncated;
 #define NAV_Y (EW_BODY_HEIGHT+1)
 static int top(void) { return chrome ? NAV_Y+EW_CONTROL_HEIGHT+1 : 0; }
@@ -324,6 +348,24 @@ static int image_view_key(int key) {
   dirty |= DRAW_FRAME;
   return 1;
 }
+#ifdef ELKSWEB_NANOX
+static void viewer_tick(void) {
+  struct ew_gif_rect area;
+  unsigned w,h;
+  int x,y,result;
+  if (!viewer_title || dirty || image_menu || stopping) return;
+  result=ew_animation_tick(&area);
+  if (result<0) {
+    /* A damaged later frame is not grounds to lose the still preview.
+     * The decoder guarantees failure cannot partially modify the canvas. */
+    return;
+  }
+  if (!result || !image_view_size(&w,&h)) return;
+  x=w>(unsigned)SW ? -view_left : (SW-(int)w)/2;
+  y=h>(unsigned)EW_SCREEN_HEIGHT ? -view_top : (EW_SCREEN_HEIGHT-(int)h)/2;
+  ew_animation_draw(ew_doc.runs,x,y,w,h,&area,pal[R_PAGE]);
+}
+#endif
 static int image_menu_height(void) {
   return IMAGE_MENU_H * (image_menu < 0 ? sizeof(viewer_keys) : 1);
 }
@@ -360,11 +402,21 @@ static void draw(void) {
         return;
       }
       ew_clip(SW, 0, EW_SCREEN_HEIGHT);
-      ew_clear(b);
       x = width > (unsigned)SW ? -view_left : (SW-(int)width)/2;
       y = height > (unsigned)EW_SCREEN_HEIGHT ? -view_top : (EW_SCREEN_HEIGHT-(int)height)/2;
+      /* Paint the margins, not a blank frame that becomes visible before
+       * the completed image. The image path covers everything inside. */
+      if (width < (unsigned)SW) {
+        ew_fillrect(0, 0, x, EW_SCREEN_HEIGHT, b);
+        ew_fillrect(x+(int)width, 0, SW-x-(int)width, EW_SCREEN_HEIGHT, b);
+      }
+      if (height < (unsigned)EW_SCREEN_HEIGHT) {
+        int left=x>0 ? x : 0, span=width<(unsigned)SW ? (int)width : SW;
+        ew_fillrect(left, 0, span, y, b);
+        ew_fillrect(left, y+(int)height, span, EW_SCREEN_HEIGHT-y-(int)height, b);
+      }
       ew_image_draw_box(ew_doc.runs, x, y,
-                        0, EW_SCREEN_HEIGHT, ew_color ? f : inverse, width, height);
+                        0, EW_SCREEN_HEIGHT, ew_color ? f : inverse, width, height, b);
       if (image_menu) draw_image_menu();
       dirty = 0;
       if (mouse_active) ew_cursor_show(mouse_x, mouse_y);
@@ -421,9 +473,8 @@ static void draw(void) {
       x = r->x - hscroll;
       y = t + r->y - scroll;
       if (r->kind == EW_RUN_IMAGE) {
-        /* Remove the placeholder, including behind transparent GIF pixels. */
-        if (images_only) ew_fillrect(x, y, r->n, r->w, b);
-        ew_image_draw(r, x, y, paint_top, paint_bottom, ew_color ? f : inverse);
+        ew_image_draw(r, x, y, PW, paint_top, paint_bottom, ew_color ? f : inverse,
+                      b, images_only);
         continue;
       }
       if (y + run_height(r) <= paint_top || y >= paint_bottom)
@@ -985,6 +1036,13 @@ static void key(int k) {
     else if (k != EW_KEY_NONE) { image_menu = 0; dirty |= DRAW_ALL; }
     return;
   }
+#ifdef ELKSWEB_NANOX
+  if (viewer_title) {
+    if (k == EW_KEY_ESC) stopping = 1;
+    else image_view_key(k);
+    return;
+  }
+#endif
   if (download_edit) {
     n = strlen(download_name);
     if (k == EW_KEY_ESC) { download_edit = 0; dirty |= DRAW_TITLE | DRAW_ADDRESS; message("Download cancelled"); }
@@ -1582,7 +1640,25 @@ int main(int argc, char **argv) {
           "or supply a URL or local file.\n", stderr);
     return 1;
   }
+#ifdef ELKSWEB_NANOX
+  viewer_title = image_arg_title(url);
+  if (viewer_title) {
+    const char *p;
+    for (p=url; *p && (unsigned char)*p>=32 && *p!=127; ++p) {}
+    if (*p || strlen(url)>=EW_URL) {
+      fputs("webnx: invalid or overlong image path\n", stderr);
+      return 1;
+    }
+    chrome = 0;
+    if (ew_source_local(url)) {
+      fprintf(stderr, "webnx: %s: %s\n", url, ew_source_error());
+      return 1;
+    }
+  }
+  k=ew_nanox_init_window(video_mode,viewer_title);
+#else
   k=ew_platform_init(video_mode);
+#endif
   if (k) {
     if (k<0) fprintf(stderr, EW_APP_NAME ": %s\n", ew_platform_error());
     ew_source_free();
@@ -1600,6 +1676,26 @@ int main(int argc, char **argv) {
   strcpy(status, "Starting...");
 #ifndef ELKSWEB_NANOX
   draw();
+#endif
+#ifdef ELKSWEB_NANOX
+  if (viewer_title) {
+    ew_document_type = EW_CONTENT_IMAGE;
+    strcpy(current,url);
+    if (!ew_images_load_viewer(current)) {
+      viewer_run.kind=EW_RUN_IMAGE; /* the sole cached raster is slot zero */
+      ew_doc.runs=&viewer_run;
+      ew_doc.run_count=1;
+    }
+    if (!viewing_image()) {
+      /* Report on the restored console, not under a graphics window. */
+      ew_platform_shutdown();
+      fprintf(stderr,"webnx: %s: %s\n", url, ew_image_document_error()[0] ?
+              ew_image_document_error() : "Not enough memory to display image");
+      ew_images_clear();
+      ew_source_free();
+      return 1;
+    }
+  } else
 #endif
   load(url, NULL, 1);
   while (!stopping) {
@@ -1622,6 +1718,9 @@ int main(int argc, char **argv) {
       mouse_event(&event);
     else
       usleep(10000);
+#ifdef ELKSWEB_NANOX
+    viewer_tick();
+#endif
   }
   ew_images_clear();
   for (i = 0; i < hcount; i++) ew_far_free(history[i]);
