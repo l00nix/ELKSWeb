@@ -75,8 +75,8 @@ static unsigned pos, have;
 static time_t deadline;
 static char failure[96];
 static int terminate_output(char EW_FAR *out, uint32_t count) {
-  /* File downloads are binary payloads; only string destinations need NUL. */
-  return spool_fd >= 0 ? 0 : store_byte(out, count, 0);
+  /* Length-bounded disk streams must retain the exact input bytes. */
+  return (segmented_output || spool_fd >= 0) ? 0 : store_byte(out, count, 0);
 }
 static int fail(const char *s) {
   if (s != failure)

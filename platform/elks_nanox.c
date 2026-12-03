@@ -14,8 +14,10 @@
 int ew_screen_width, ew_screen_height, ew_pixel_aspect = 1, ew_color;
 static GR_WINDOW_ID window;
 static GR_GC_ID gc;
+static GR_WINDOW_ID image_pixmap;
+static int image_x, image_y, image_width;
 static int clip_right, clip_top, clip_bottom, color = -1;
-static int exposed, closed, pending_mouse;
+static int exposed, closed, pending_mouse, image_buffer_supported;
 static const char *error;
 static struct ew_mouse_event mouse;
 static unsigned buttons;
@@ -58,8 +60,10 @@ static void foreground(int ink)
     GrSetGCForeground(gc, palette[ink]);
 }
 
-int ew_platform_init(const char *mode)
+int ew_nanox_init_window(const char *mode, const char *title)
 {
+    GR_WM_PROPS props = GR_WM_PROPS_NODECORATE;
+    int x = 0, y = 0;
     GR_SCREEN_INFO info;
     if (mode && strcmp(mode, "nanox") && strcmp(mode, "pc98")) {
         error = "this build uses Nano-X; select -video nanox or -video pc98";
@@ -80,10 +84,21 @@ int ew_platform_init(const char *mode)
     }
     ew_screen_width = info.cols;
     ew_screen_height = info.rows;
+    if (title) {
+        /* Leave the manager room for a caption and close button even at
+         * 320x200. Movable, fixed-size client; image fit uses its own bounds. */
+        ew_screen_width = (info.cols * 3 / 4) & ~7;
+        ew_screen_height = info.rows * 3 / 4;
+        x = (info.cols - ew_screen_width) / 2;
+        y = (info.rows - ew_screen_height) / 2;
+        props = GR_WM_PROPS_CAPTION | GR_WM_PROPS_CLOSEBOX | GR_WM_PROPS_BORDER |
+                GR_WM_PROPS_NOAUTORESIZE | GR_WM_PROPS_NORESIZE;
+    }
     ew_color = info.ncolors >= 16;
+    image_buffer_supported = info.bpp == 4 && (info.planes == 1 || info.planes == 4);
     ew_clip(ew_screen_width, 0, ew_screen_height);
-    window = GrNewWindowEx(GR_WM_PROPS_NODECORATE, EW_APP_NAME, GR_ROOT_WINDOW_ID,
-                           0, 0, ew_screen_width, ew_screen_height, GR_RGB(0,0,0));
+    window = GrNewWindowEx(props, title ? title : EW_APP_NAME, GR_ROOT_WINDOW_ID,
+                           x, y, ew_screen_width, ew_screen_height, GR_RGB(0,0,0));
     gc = GrNewGC();
     if (!window || !gc) {
         error = "cannot create Nano-X window";
@@ -100,6 +115,11 @@ int ew_platform_init(const char *mode)
     GrSetFocus(window);
     lifecycle_log("window ready", -1);
     return 0;
+}
+
+int ew_platform_init(const char *mode)
+{
+    return ew_nanox_init_window(mode, NULL);
 }
 
 const char *ew_platform_error(void)
@@ -224,6 +244,44 @@ void ew_clip(int right, int top, int bottom)
     clip_bottom = bottom < ew_screen_height ? bottom : ew_screen_height;
 }
 
+/* Default ELKS colour pixmaps store 4bpp rows padded to four bytes.
+ * Keep the single server allocation well below its 16-bit heap limit.
+ * CGA's pixmap-to-screen copy is pixel-by-pixel even for a solid row;
+ * leave the existing monochrome bitmap path alone there. */
+#define EW_NX_PIXMAP_BYTES (12U * 1024U)
+int ew_nanox_image_begin(int x, int y, int width, int height)
+{
+    unsigned pitch, rows;
+    if (!ew_color || !image_buffer_supported || width <= 0 || height <= 1) return 0;
+    pitch = ((width + 7U) >> 3) << 2;
+    rows = EW_NX_PIXMAP_BYTES / pitch;
+    if (rows > (unsigned)height) rows = height;
+    /* Real ELKS servers often have an 8 KiB heap, including the window
+     * manager. A large image can still be staged in a smaller scratch band.
+     * Stop retrying at roughly 3 KiB instead of probing down to a single row. */
+    while (!(image_pixmap = GrNewPixmap(width, rows, NULL))) {
+        if (rows*pitch <= EW_NX_PIXMAP_BYTES/4 || rows <= 1) return 0;
+        rows >>= 1;
+    }
+    image_x = x;
+    image_y = y;
+    image_width = width;
+    return rows;
+}
+
+void ew_nanox_image_present(int height)
+{
+    GrCopyArea(window, gc, image_x, image_y, image_width, height,
+               image_pixmap, 0, 0, MWROP_COPY);
+    image_y += height;
+}
+
+void ew_nanox_image_end(void)
+{
+    GrDestroyWindow(image_pixmap);
+    image_pixmap = 0;
+}
+
 void ew_clear(int ink)
 {
     foreground(ink);
@@ -242,7 +300,8 @@ void ew_fillrect(int x, int y, int width, int height, int ink)
     if (width > clip_right-x) width = clip_right-x;
     if (height > clip_bottom-y) height = clip_bottom-y;
     foreground(ink);
-    GrFillRect(window, gc, x, y, width, height);
+    if (image_pixmap) GrFillRect(image_pixmap, gc, x-image_x, y-image_y, width, height);
+    else GrFillRect(window, gc, x, y, width, height);
 }
 
 void ew_hline(int x, int y, int width, int ink) { ew_fillrect(x,y,width,1,ink); }
@@ -279,7 +338,8 @@ void ew_row1(int x, int y, const unsigned char *line, const unsigned char *mask,
         }
         if (count) {
             foreground(ink);
-            GrBitmap(window, gc, x, y, width, 1, bitmap);
+            if (image_pixmap) GrBitmap(image_pixmap, gc, x-image_x, y-image_y, width, 1, bitmap);
+            else GrBitmap(window, gc, x, y, width, 1, bitmap);
         }
     }
 }

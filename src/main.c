@@ -4,6 +4,9 @@
 #include "../font/font.h"
 #include "elks_platform.h"
 #include "elksweb.h"
+#ifdef ELKSWEB_NANOX
+#include "../image/gifanim.h"
+#endif
 #include "version.h"
 #include <signal.h>
 #include <stdio.h>
@@ -31,6 +34,7 @@ static int focused = -1, editing = 0, selectall = 0, inverse = 0, chrome = 1;
 #define DRAW_FOCUS 64
 #define DRAW_IMAGES 128
 #define DRAW_DOWNLOAD 256
+#define DRAW_IMAGE_MENU 512
 static int hcount = 0, hpos = -1, dirty = DRAW_ALL;
 static unsigned field_pos, address_pos;
 static int mouse_active, mouse_x = 320, mouse_y = 100, scroll_drag, drag_offset;
@@ -41,7 +45,38 @@ static int download_edit;
 static char download_name[128];
 static unsigned download_pos;
 static int download_button;
+/* Positive value is the page image run index plus one; -1 means viewer controls. */
+static int image_menu, image_menu_x, image_menu_y;
+#define IMAGE_MENU_W 96
+#define IMAGE_MENU_H (EW_BODY_HEIGHT+6)
+static unsigned view_width, view_height;   /* zero selects fit */
+static int view_left, view_top, view_return = -1;
+static const char * const standalone_menu[] =
+  {"Fit Screen (0)", "Decoded Size (1)", "Zoom In (+)", "Zoom Out (-)"};
+static const char viewer_keys[] = {'0', '1', '+', '-'};
+#define VIEW_LIMIT 4096U
 static volatile int stopping;
+#ifdef ELKSWEB_NANOX
+static const char *viewer_title;
+static struct ew_run viewer_run;  /* No HTML form, URL bank, text or run allocation. */
+/* Plain local paths only: HTTP URLs and explicit file: URLs still use normal
+ * browser navigation. Keep path bytes (including spaces, #, and ..) literal. */
+static const char *image_arg_title(const char *path) {
+  const char *base, *ext;
+  static const char *const suffix[] = {"gif","png","jpeg","jpg","bmp","pcx"};
+  unsigned i, j;
+  if (!path || ew_url_scheme(path)) return NULL;
+  base = strrchr(path, '/');
+  base = base ? base+1 : path;
+  ext = strrchr(base, '.');
+  if (!ext) return NULL;
+  for (i=0; i<sizeof(suffix)/sizeof(suffix[0]); i++) {
+    for (j=0; suffix[i][j] && ((unsigned char)ext[1+j]|32)==suffix[i][j]; j++) {}
+    if (!suffix[i][j] && !ext[1+j]) return base;
+  }
+  return NULL;
+}
+#endif
 extern int ew_fetch_truncated;
 #define NAV_Y (EW_BODY_HEIGHT+1)
 static int top(void) { return chrome ? NAV_Y+EW_CONTROL_HEIGHT+1 : 0; }
@@ -239,6 +274,112 @@ static void centered_text(int y, const char *s, unsigned style) {
   while (n && text_width(s, n, style) > PW - 16) n--;
   textn((PW - text_width(s, n, style)) / 2, y, s, n, pal[R_TEXT], pal[R_PAGE], style);
 }
+static int viewing_image(void) {
+  return !chrome && !download_edit && ew_document_type == EW_CONTENT_IMAGE &&
+         ew_doc.run_count == 1 && !ew_image_document_error()[0];
+}
+static int image_view_size(unsigned *w, unsigned *h) {
+  if (view_width) { *w = view_width; *h = view_height; return 1; }
+  if (ew_image_lookup(current, w, h) < 0 || !*w || !*h) return 0;
+  ew_image_fit(*w, *h, SW, EW_SCREEN_HEIGHT, ew_pixel_aspect, w, h);
+  return 1;
+}
+static int view_clamp(int pos, unsigned side, int screen) {
+  int max = (int)side-screen;
+  if (pos < 0 || max <= 0) return 0;
+  return pos > max ? max : pos;
+}
+static void view_pan(int x, int y, unsigned w, unsigned h) {
+  x = view_clamp(x, w, SW);
+  y = view_clamp(y, h, EW_SCREEN_HEIGHT);
+  if (x != view_left || y != view_top) dirty |= DRAW_FRAME;
+  view_left = x; view_top = y;
+}
+static int view_recentering(int pos, unsigned old, unsigned now, unsigned screen) {
+  unsigned center = pos + (old < screen ? old : screen)/2;
+  return (int)((center*(unsigned long)now+old/2)/old) - (int)(screen/2);
+}
+static int image_view_scale(unsigned w, unsigned h, int zoom_in,
+                            unsigned *nw, unsigned *nh) {
+  unsigned ow, oh;
+  if (ew_image_lookup(current, &ow, &oh) < 0 || !ow || !oh) return 0;
+  /* Expand the longer physical axis, then derive the other from the
+   * original ratio so repeated zooms cannot stretch a thin image. */
+  if ((unsigned long)ow * ew_pixel_aspect >= oh) {
+    unsigned long aspect = (unsigned long)ow * ew_pixel_aspect;
+    *nw = zoom_in ? w+(w+3)/4 : w-(w+4)/5;
+    if (*nw > VIEW_LIMIT) return 0;
+    *nh = (unsigned)((*nw*(unsigned long)oh+aspect/2)/aspect);
+  } else {
+    *nh = zoom_in ? h+(h+3)/4 : h-(h+4)/5;
+    if (*nh > VIEW_LIMIT) return 0;
+    *nw = (unsigned)((*nh*(unsigned long)ow*ew_pixel_aspect+oh/2)/oh);
+  }
+  return 1;
+}
+static int image_view_key(int key) {
+  unsigned w, h, nw, nh;
+  if (!image_view_size(&w, &h)) return 0;
+  switch (key) {
+  case EW_KEY_LEFT:  view_pan(view_left-32, view_top, w, h); return 1;
+  case EW_KEY_RIGHT: view_pan(view_left+32, view_top, w, h); return 1;
+  case EW_KEY_UP:    view_pan(view_left, view_top-32, w, h); return 1;
+  case EW_KEY_DOWN:  view_pan(view_left, view_top+32, w, h); return 1;
+  case '0':
+    view_width = view_height = 0;
+    view_left = view_top = 0;
+    dirty |= DRAW_FRAME;
+    return 1;
+  case '1':
+    if (!ew_image_raster_size(current, &nw, &nh)) return 1;
+    nh = (nh + ew_pixel_aspect/2)/ew_pixel_aspect;
+    break;
+  case '+': case '=': case '-':
+    if (!image_view_scale(w, h, key!='-', &nw, &nh)) return 1;
+    break;
+  default: return 0;
+  }
+  if (nw > VIEW_LIMIT || nh > VIEW_LIMIT) return 1;
+  if (!nw) nw = 1;
+  if (!nh) nh = 1;
+  view_pan(view_recentering(view_left, w, nw, SW),
+           view_recentering(view_top, h, nh, EW_SCREEN_HEIGHT), nw, nh);
+  view_width = nw; view_height = nh;
+  dirty |= DRAW_FRAME;
+  return 1;
+}
+#ifdef ELKSWEB_NANOX
+static void viewer_tick(void) {
+  struct ew_gif_rect area;
+  unsigned w,h;
+  int x,y,result;
+  if (!viewer_title || dirty || image_menu || stopping) return;
+  result=ew_animation_tick(&area);
+  if (result<0) {
+    /* A damaged later frame is not grounds to lose the still preview.
+     * The decoder guarantees failure cannot partially modify the canvas. */
+    return;
+  }
+  if (!result || !image_view_size(&w,&h)) return;
+  x=w>(unsigned)SW ? -view_left : (SW-(int)w)/2;
+  y=h>(unsigned)EW_SCREEN_HEIGHT ? -view_top : (EW_SCREEN_HEIGHT-(int)h)/2;
+  ew_animation_draw(ew_doc.runs,x,y,w,h,&area,pal[R_PAGE]);
+}
+#endif
+static int image_menu_height(void) {
+  return IMAGE_MENU_H * (image_menu < 0 ? sizeof(viewer_keys) : 1);
+}
+static void draw_image_menu(void) {
+  unsigned i, n = image_menu < 0 ? sizeof(viewer_keys) : 1;
+  ew_clip(SW, 0, EW_SCREEN_HEIGHT);
+  ew_fillrect(image_menu_x, image_menu_y, IMAGE_MENU_W, image_menu_height(), pal[R_FACE]);
+  ew_rect(image_menu_x, image_menu_y, IMAGE_MENU_W, image_menu_height(), pal[R_EDGE]);
+  for (i=0; i<n; ++i) {
+    const char *label = image_menu < 0 ? standalone_menu[i] : "View Image";
+    textn(image_menu_x + 4, image_menu_y + i*IMAGE_MENU_H + 3, label, strlen(label),
+          pal[R_FACE_TEXT], -1, 0);
+  }
+}
 static void draw(void) {
   unsigned i;
   int x, y, f, b, c, t = top(), bot = bottom(), active;
@@ -251,6 +392,37 @@ static void draw(void) {
   set_palette();
   f = pal[R_TEXT];
   b = pal[R_PAGE];
+  if (viewing_image()) {
+    unsigned width, height;
+    if (image_view_size(&width, &height)) {
+      if (!(dirty & DRAW_FRAME)) {
+        if (image_menu && (dirty & DRAW_IMAGE_MENU)) draw_image_menu();
+        dirty = 0;
+        if (mouse_active) ew_cursor_show(mouse_x, mouse_y);
+        return;
+      }
+      ew_clip(SW, 0, EW_SCREEN_HEIGHT);
+      x = width > (unsigned)SW ? -view_left : (SW-(int)width)/2;
+      y = height > (unsigned)EW_SCREEN_HEIGHT ? -view_top : (EW_SCREEN_HEIGHT-(int)height)/2;
+      /* Paint the margins, not a blank frame that becomes visible before
+       * the completed image. The image path covers everything inside. */
+      if (width < (unsigned)SW) {
+        ew_fillrect(0, 0, x, EW_SCREEN_HEIGHT, b);
+        ew_fillrect(x+(int)width, 0, SW-x-(int)width, EW_SCREEN_HEIGHT, b);
+      }
+      if (height < (unsigned)EW_SCREEN_HEIGHT) {
+        int left=x>0 ? x : 0, span=width<(unsigned)SW ? (int)width : SW;
+        ew_fillrect(left, 0, span, y, b);
+        ew_fillrect(left, y+(int)height, span, EW_SCREEN_HEIGHT-y-(int)height, b);
+      }
+      ew_image_draw_box(ew_doc.runs, x, y,
+                        0, EW_SCREEN_HEIGHT, ew_color ? f : inverse, width, height, b);
+      if (image_menu) draw_image_menu();
+      dirty = 0;
+      if (mouse_active) ew_cursor_show(mouse_x, mouse_y);
+      return;
+    }
+  }
   if (dirty & DRAW_FRAME) {
     ew_clear(b);
     dirty |= DRAW_ALL;
@@ -301,9 +473,8 @@ static void draw(void) {
       x = r->x - hscroll;
       y = t + r->y - scroll;
       if (r->kind == EW_RUN_IMAGE) {
-        /* Remove the placeholder, including behind transparent GIF pixels. */
-        if (images_only) ew_fillrect(x, y, r->n, r->w, b);
-        ew_image_draw(r, x, y, paint_top, paint_bottom, ew_color ? f : inverse);
+        ew_image_draw(r, x, y, PW, paint_top, paint_bottom, ew_color ? f : inverse,
+                      b, images_only);
         continue;
       }
       if (y + run_height(r) <= paint_top || y >= paint_bottom)
@@ -548,6 +719,7 @@ static void draw(void) {
     textn(x + 8, 130, "Download", 8, pal[R_FACE_TEXT], pal[R_FACE], 0);
     ew_clip(SW, 0, EW_SCREEN_HEIGHT);
   }
+  if (image_menu) draw_image_menu();
   dirty = 0;
   if (mouse_active)
     ew_cursor_show(mouse_x, mouse_y);
@@ -640,6 +812,9 @@ static int load(const char *url, const char *post, int add_history) {
     return 0;
   }
   strcpy(current, resolved);
+  view_width = view_height = 0;
+  view_left = view_top = 0;
+  view_return = -1;
   strcpy(address, resolved);
   dirty |= DRAW_ADDRESS;
   ew_images_clear();
@@ -649,6 +824,7 @@ static int load(const char *url, const char *post, int add_history) {
   else if (ew_document_type == EW_CONTENT_IMAGE) {
     ew_images_load_document(current);
     ew_parse_image_source(current);
+    if (!chrome) dirty |= DRAW_FRAME;
   } else ew_parse_source(current);
   scroll = 0;
   hscroll = 0;
@@ -814,6 +990,31 @@ static void activate(void) {
       load(url, ew_doc.forms[l->form - 1].post ? post : NULL, 1);
   }
 }
+static void choose_image_menu(unsigned row) {
+  int choice = image_menu;
+  image_menu = 0;
+  dirty |= DRAW_ALL;
+  if (choice < 0) {
+    if (row < sizeof(viewer_keys)) {
+      chrome = 0;
+      image_view_key(viewer_keys[row]);
+    }
+  }
+  else if (choice > 0 && (unsigned)choice <= ew_doc.run_count) {
+    static char url[EW_URL];
+    int from = hpos;
+    int shifts = hcount == EW_HISTORY && hpos == hcount - 1;
+    const struct ew_run EW_FAR *r = &ew_doc.runs[choice - 1];
+    if (r->kind != EW_RUN_IMAGE || !ew_doc.text || r->off >= ew_doc.text_len) return;
+    ew_copy_from_far(url, ew_doc.text + r->off, sizeof(url));
+    if (url[0] && load(url, NULL, 1) && ew_document_type == EW_CONTENT_IMAGE &&
+        !ew_image_document_error()[0]) {
+      view_return = from - shifts;
+      chrome = 0;
+      dirty |= DRAW_ALL;
+    }
+  }
+}
 static void key(int k) {
   int max = ew_doc.height - (bottom() - top());
   unsigned n;
@@ -830,6 +1031,18 @@ static void key(int k) {
     dirty |= DRAW_ALL;
     return;
   }
+  if (image_menu) {
+    if (k == EW_KEY_ENTER) choose_image_menu(0);
+    else if (k != EW_KEY_NONE) { image_menu = 0; dirty |= DRAW_ALL; }
+    return;
+  }
+#ifdef ELKSWEB_NANOX
+  if (viewer_title) {
+    if (k == EW_KEY_ESC) stopping = 1;
+    else image_view_key(k);
+    return;
+  }
+#endif
   if (download_edit) {
     n = strlen(download_name);
     if (k == EW_KEY_ESC) { download_edit = 0; dirty |= DRAW_TITLE | DRAW_ADDRESS; message("Download cancelled"); }
@@ -906,6 +1119,16 @@ static void key(int k) {
     dirty |= DRAW_PAGE | DRAW_STATUS;
     return;
   }
+  if (viewing_image() && (k == EW_KEY_ESC || k == EW_CTRL('B') ||
+                          k == EW_CTRL('F') || k == EW_KEY_F6)) {
+    chrome = 1;
+    dirty |= DRAW_ALL;
+    if (k == EW_KEY_ESC) {
+      if (view_return >= 0) history_go(view_return);
+      return;
+    }
+  }
+  if (viewing_image() && image_view_key(k)) return;
   if (k == EW_KEY_F6 || k == 12) {
     if (!chrome) dirty |= DRAW_ALL;
     dirty |= DRAW_ADDRESS;
@@ -1153,12 +1376,54 @@ static void key(int k) {
     scroll = max;
   dirty |= DRAW_SCROLL;
 }
+static int image_context(int x, int y) {
+  int i;
+  if (viewing_image()) return -1;
+  if (ew_document_type == EW_CONTENT_IMAGE || editing ||
+      x < 0 || x >= PW || y < top() || y >= bottom()) return 0;
+  for (i = (int)ew_doc.run_count - 1; i >= 0; --i) {
+    const struct ew_run EW_FAR *r = &ew_doc.runs[i];
+    int left = r->x - hscroll, base = top() + r->y - scroll;
+    if (r->kind == EW_RUN_IMAGE && x >= left && x < left + r->n &&
+        y >= base && y < base + r->w) return i + 1;
+  }
+  return 0;
+}
 static void mouse_event(const struct ew_mouse_event *event) {
   unsigned i;
   int y, width, height;
   mouse_x = event->x;
   mouse_y = event->y;
   mouse_active = 1;
+  if (image_menu && (event->pressed & EW_MOUSE_LEFT)) {
+    if (mouse_x >= image_menu_x && mouse_x < image_menu_x + IMAGE_MENU_W &&
+        mouse_y >= image_menu_y && mouse_y < image_menu_y + image_menu_height())
+      choose_image_menu((mouse_y-image_menu_y)/IMAGE_MENU_H);
+    else { image_menu = 0; dirty |= DRAW_ALL; }
+    return;
+  }
+  if (!download_edit && select_open < 0 && (event->pressed & EW_MOUSE_RIGHT)) {
+    if (image_menu) dirty |= DRAW_ALL;
+    image_menu = image_context(mouse_x, mouse_y);
+    if (image_menu) {
+      image_menu_x = mouse_x;
+      image_menu_y = mouse_y;
+      if (image_menu_x > SW - IMAGE_MENU_W) image_menu_x = SW - IMAGE_MENU_W;
+      if (image_menu_y > EW_SCREEN_HEIGHT - image_menu_height())
+        image_menu_y = EW_SCREEN_HEIGHT - image_menu_height();
+      scroll_drag = 0;
+      dirty |= DRAW_IMAGE_MENU;
+      return;
+    }
+  }
+  if (image_menu) {
+    ew_cursor_show(mouse_x, mouse_y);
+    return;
+  }
+  if (viewing_image()) {
+    ew_cursor_show(mouse_x, mouse_y);
+    return;
+  }
   if (download_edit) {
     if (event->pressed & EW_MOUSE_LEFT) {
       if (mouse_y >= 128 && mouse_y < 128+EW_CONTROL_HEIGHT &&
@@ -1375,7 +1640,25 @@ int main(int argc, char **argv) {
           "or supply a URL or local file.\n", stderr);
     return 1;
   }
+#ifdef ELKSWEB_NANOX
+  viewer_title = image_arg_title(url);
+  if (viewer_title) {
+    const char *p;
+    for (p=url; *p && (unsigned char)*p>=32 && *p!=127; ++p) {}
+    if (*p || strlen(url)>=EW_URL) {
+      fputs("webnx: invalid or overlong image path\n", stderr);
+      return 1;
+    }
+    chrome = 0;
+    if (ew_source_local(url)) {
+      fprintf(stderr, "webnx: %s: %s\n", url, ew_source_error());
+      return 1;
+    }
+  }
+  k=ew_nanox_init_window(video_mode,viewer_title);
+#else
   k=ew_platform_init(video_mode);
+#endif
   if (k) {
     if (k<0) fprintf(stderr, EW_APP_NAME ": %s\n", ew_platform_error());
     ew_source_free();
@@ -1393,6 +1676,26 @@ int main(int argc, char **argv) {
   strcpy(status, "Starting...");
 #ifndef ELKSWEB_NANOX
   draw();
+#endif
+#ifdef ELKSWEB_NANOX
+  if (viewer_title) {
+    ew_document_type = EW_CONTENT_IMAGE;
+    strcpy(current,url);
+    if (!ew_images_load_viewer(current)) {
+      viewer_run.kind=EW_RUN_IMAGE; /* the sole cached raster is slot zero */
+      ew_doc.runs=&viewer_run;
+      ew_doc.run_count=1;
+    }
+    if (!viewing_image()) {
+      /* Report on the restored console, not under a graphics window. */
+      ew_platform_shutdown();
+      fprintf(stderr,"webnx: %s: %s\n", url, ew_image_document_error()[0] ?
+              ew_image_document_error() : "Not enough memory to display image");
+      ew_images_clear();
+      ew_source_free();
+      return 1;
+    }
+  } else
 #endif
   load(url, NULL, 1);
   while (!stopping) {
@@ -1415,6 +1718,9 @@ int main(int argc, char **argv) {
       mouse_event(&event);
     else
       usleep(10000);
+#ifdef ELKSWEB_NANOX
+    viewer_tick();
+#endif
   }
   ew_images_clear();
   for (i = 0; i < hcount; i++) ew_far_free(history[i]);

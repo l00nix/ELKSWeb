@@ -17,6 +17,33 @@ Install with `ept install elksweb` from `REPO=http://ept.8088retro.com`. The PPC
 
 General IBM PC compatibility remains the goal.
 
+**View a picture without opening a page:** with Nano-X running, use
+`webnx photo.jpg`, `webnx picture.png`, or `webnx "Moon 2.gif"`. A movable
+window shows the filename and picture, without browser controls. Press `0`
+to fit, `1` for decoded size, `+`/`-` to zoom, arrows to pan, and Esc or the
+window close button to exit. Small animated GIFs play here in color (up to
+176×112 pixels, 24 frames, 32 KiB of source; at least 160 ms per frame).
+Larger animations and monochrome displays get the ordinary first frame when
+it can be decoded. GIFs on HTML pages stay still. Opening an HTML file or
+URL still starts the normal browser.
+
+Optional standalone decoders install under `/lib/web`. Run
+`sh toolchain/build-image-helpers.sh DESTINATION_ROOT` with the ELKS
+IA16 compiler on your PATH to build and stage `stilldecode` (BMP/PCX) and
+`pngdecode` (PNG) separately from the browser. Keep your existing
+`jpgdecode` for baseline JPEG.
+
+* BMP: 1/4/8/24/32-bit uncompressed Windows BMP and RLE8. PCX: version 5
+  monochrome, planar, indexed and truecolor.
+* PNG: indexed, grayscale, RGB and RGBA, including interlaced Adam7.
+  PNG files are limited to 768×1024, 524,288 pixels and 4 MiB of input.
+* The helpers render a preview up to 160×100, not a full decoded source.
+  Export `WEBNX_DITHER=ordered` for a stable 16-color pattern, or
+  `WEBNX_DITHER=diffuse` for smoother shading in truecolor BMP/PCX.
+  By default the helpers choose the nearest palette color. Indexed
+  BMP/PCX artwork and exact RGBI colors stay unchanged. Local files are
+  streamed, so the normal page cache limit does not apply.
+
 ## Shared welcome page in 0.6.2dev
 
 The [0.6.2dev shared-page update](https://github.com/l00nix/ELKSWeb/tree/dev/0.6-nanox) combines `elksweb` and `webnx` in one EPT package. Both open `/lib/web/welcome.htm`, showing both logos, common controls and the direct-console/Nano-X launch options, following [ghaerr's suggestion](https://github.com/l00nix/ELKSWeb/pull/5#issuecomment-7112604032). Thanks to [astrobleem](https://github.com/astrobleem) for the colour support, Nano-X contribution and WebNX artwork. Release 0.7 is available in the general catalogue.

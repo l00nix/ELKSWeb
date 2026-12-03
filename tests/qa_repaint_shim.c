@@ -58,7 +58,17 @@ void ew_cursor_shape(int hand) {(void)hand;}
 int ew_platform_init(const char *mode) {(void)mode;return 0;}
 void ew_platform_shutdown(void) {}
 const char *ew_platform_error(void) {return "";}
-int ew_getkey(void) {return 0;}
+int ew_getkey(void) {
+#ifdef EW_TEST_IMAGE_ARG
+ static unsigned step;
+ static const int keys[]={'+',EW_KEY_RIGHT,'0',EW_KEY_ESC};
+ if(viewer_title && !viewing_image()) abort();
+ if(step >= sizeof(keys)/sizeof(keys[0])) abort();
+ return keys[step++];
+#else
+ return 0;
+#endif
+}
 int ew_mouse_present(void) {return 0;}
 int ew_mouse_read(struct ew_mouse_event *event) {(void)event;return 0;}
 void qa_repaint_writes_reset(void) {memset(writes,0,sizeof(writes));clears=scroll_copies=0;}
@@ -124,6 +134,36 @@ unsigned qa_repaint_difference(int x0,int y0,int x1,int y1) {
   return n;
 }
 int qa_repaint_load(const char *url) {int r=load(url,NULL,1);if(dirty)draw();return r;}
+void qa_image_mouse(int x,int y,unsigned button) {
+  struct ew_mouse_event e;
+  memset(&e,0,sizeof(e));e.x=x;e.y=y;e.buttons=e.pressed=button;
+  mouse_event(&e);if(dirty)draw();
+}
+int qa_context_first_image(void) {
+  unsigned i;
+  for(i=0;i<ew_doc.run_count;i++) {
+    const struct ew_run *r=&ew_doc.runs[i];
+    if(r->kind!=EW_RUN_IMAGE)continue;
+    qa_image_mouse(r->x-hscroll+1,top()+r->y-scroll+1,EW_MOUSE_RIGHT);
+    return image_menu;
+  }
+  return 0;
+}
+int qa_context_view_menu(void) {
+  qa_image_mouse(ew_screen_width-1,ew_screen_height-1,EW_MOUSE_RIGHT);
+  return image_menu;
+}
+void qa_context_choose(void) {
+  qa_image_mouse(image_menu_x+1,image_menu_y+1,EW_MOUSE_LEFT);
+}
+void qa_context_choose_row(int row) {
+  qa_image_mouse(image_menu_x+1,image_menu_y+row*IMAGE_MENU_H+1,EW_MOUSE_LEFT);
+}
+int qa_view_state(int i) {
+  unsigned w,h;
+  if (!image_view_size(&w,&h)) return -1;
+  return i==0 ? (int)w : i==1 ? (int)h : i==2 ? view_left : view_top;
+}
 void qa_repaint_bad_address(const char *url) {
   key(EW_KEY_F6);strncpy(address,url,sizeof(address)-1);draw();
   qa_repaint_writes_reset();key(EW_KEY_ENTER);if(dirty)draw();
@@ -256,9 +296,20 @@ void ew_nanox_glyph(int x, int y, const unsigned char *glyph, int advance,
 }
 void ew_nanox_text_begin(void) {}
 void ew_nanox_text_end(void) {}
+int ew_nanox_image_begin(int x, int y, int width, int height) {
+    (void)x; (void)y; (void)width; (void)height; return 0;
+}
+void ew_nanox_image_present(int height) { (void)height; }
+void ew_nanox_image_end(void) {}
 int ew_nanox_progress_key(void) { return 0; }
 int ew_platform_exposed(void) { return 0; }
 int ew_platform_closed(void) { return 0; }
+int ew_nanox_init_window(const char *mode, const char *title) {
+#ifdef EW_TEST_IMAGE_ARG
+ printf("caption=%s\n",title ? title : "(browser)");
+#endif
+ (void)title; return ew_platform_init(mode);
+}
 #endif
 void qa_field_key(int code) {
   static const int codes[]={EW_KEY_LEFT,EW_KEY_RIGHT,EW_KEY_HOME,EW_KEY_END,

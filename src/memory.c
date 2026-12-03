@@ -7,6 +7,7 @@
 #include <stdio.h>
 #include <unistd.h>
 #include <fcntl.h>
+#include <sys/stat.h>
 #include <errno.h>
 #ifdef __ia16__
 #include <malloc.h>
@@ -26,7 +27,8 @@ static unsigned url_used[URL_BANKS];
 static unsigned short url_hashes[EW_LINKS];
 static unsigned url_hashed;
 static FILE *source_file;
-static char source_path[40];
+static char source_path[40]; /* Only files we created may be unlinked. */
+static const char *local_image_path;
 static char source_error[64];
 static unsigned char source_cache[512];
 static uint32_t source_cache_base, source_write_pos, source_read_pos;
@@ -44,10 +46,31 @@ void ew_source_abort(void) {
   source_file = NULL;
   if (source_path[0]) unlink(source_path);
   source_path[0] = 0;
+  local_image_path = NULL;
   source_writing = 0;
   source_cache_size = 0;
   source_read_pos = 0;
   ew_source_length = 0;
+}
+/* A CLI pathname is a literal, not a URL. Borrow argv until shutdown and
+ * read in place, so a second copy on the XT's disk is unnecessary. */
+int ew_source_local(const char *path) {
+  struct stat st;
+  int fd;
+  ew_source_abort();
+  source_error[0] = 0;
+  fd = open(path, O_RDONLY | O_NONBLOCK | O_NOCTTY, 0);
+  if (fd < 0) return source_fail("Cannot open local image");
+  if (fstat(fd, &st) || !S_ISREG(st.st_mode) || st.st_size < 0 ||
+      (uint32_t)st.st_size > EW_LOCAL_IMAGE_SOURCE) {
+    close(fd);
+    return source_fail("Not a regular image file or exceeds size limit");
+  }
+  source_file = fdopen(fd, "rb");
+  if (!source_file) { close(fd); return source_fail("Cannot read local image"); }
+  local_image_path = path;
+  ew_source_length = (uint32_t)st.st_size;
+  return 0;
 }
 int ew_source_begin(void) {
   unsigned attempt;
@@ -85,6 +108,26 @@ int ew_source_finish(uint32_t length) {
   source_cache_size = 0;
   source_read_pos = 0;
   return 0;
+}
+/* Decoder stdin needs a new open file description, not a dup sharing
+ * the browser's stdio seek position. Reopen the private, complete cache. */
+int ew_source_open_read(void) {
+  struct stat original, reopened;
+  int fd;
+  if (!source_file || source_writing || source_error[0] || (!local_image_path && !source_path[0]) ||
+      fstat(fileno(source_file), &original) ||
+      !S_ISREG(original.st_mode) || original.st_size < 0 ||
+      (uint32_t)original.st_size != ew_source_length)
+    return -1;
+  fd = open(local_image_path ? local_image_path : source_path, O_RDONLY | O_NONBLOCK | O_NOCTTY, 0);
+  if (fd < 0) return -1;
+  if (fstat(fd, &reopened) || !S_ISREG(reopened.st_mode) ||
+      original.st_dev != reopened.st_dev || original.st_ino != reopened.st_ino ||
+      original.st_size != reopened.st_size) {
+    close(fd);
+    return -1;
+  }
+  return fd;
 }
 unsigned char ew_source_byte(uint32_t offset) {
   if (!source_file || source_error[0] || offset >= ew_source_length) return 0;

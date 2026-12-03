@@ -10,6 +10,7 @@
 #define EW_URL 768
 #define EW_SOURCE 60000U
 #define EW_DOCUMENT_SOURCE 120000UL
+#define EW_LOCAL_IMAGE_SOURCE (7UL * 1024UL * 1024UL)
 #define EW_TEXT 24576
 #define EW_RUNS 1024
 #define EW_LINKS 256
@@ -109,7 +110,19 @@ int32_t ew_fetch_document(const char *url, char *final_url, char *error,
 void ew_images_clear(void);
 void ew_images_load(void);
 int ew_images_resized(void);
+void ew_image_draw_box(const struct ew_run EW_FAR *r, int x, int y,
+                       int top, int bottom, int inverse,
+                       unsigned width, unsigned height, int bg);
+void ew_image_fit(unsigned width, unsigned height, unsigned box_w,
+                  unsigned box_h, unsigned aspect, unsigned *w, unsigned *h);
 int ew_images_load_document(const char *url);
+#ifdef ELKSWEB_NANOX
+struct ew_gif_rect;
+int ew_images_load_viewer(const char *url);
+int ew_animation_tick(struct ew_gif_rect *rect);
+void ew_animation_draw(const struct ew_run EW_FAR *r, int x,int y,unsigned w,
+                       unsigned h,const struct ew_gif_rect *rect,int bg);
+#endif
 const char *ew_image_document_error(void);
 const char EW_FAR *ew_image_alt(const struct ew_run EW_FAR *run);
 int ew_image_is_map(const struct ew_run EW_FAR *run);
@@ -117,9 +130,10 @@ int ew_image_map_point(const struct ew_run EW_FAR *run, int x, int y,
                        unsigned *map_x, unsigned *map_y);
 /* Caller must set the display clip to the viewport or exposed scroll strip.
  * inverse is the monochrome polarity; in the colour mode it is instead the
- * ink for placeholders, and image pixels keep their own colours. */
-void ew_image_draw(const struct ew_run EW_FAR *run, int x, int y, int top, int bottom,
-                   int inverse);
+ * ink for placeholders, and image pixels keep their own colours. Pass clear
+ * if replacing older content, so transparent pixels restore the page ink. */
+void ew_image_draw(const struct ew_run EW_FAR *run, int x, int y, int right, int top, int bottom,
+                   int inverse, int bg, int clear);
 void ew_parse(const char EW_FAR *html, const char *base);
 int ew_resolve_url(const char *base, const char *ref, char *out, unsigned size);
 int ew_host_is_ipv4(const char *host);
@@ -130,8 +144,11 @@ int ew_form_url(unsigned link, char *url, unsigned cap, char *post,
 void EW_FAR *ew_far_alloc(unsigned long size);
 void ew_far_free(void EW_FAR *ptr);
 int ew_image_lookup(const char *url, unsigned *width, unsigned *height);
+int ew_image_raster_size(const char *url, unsigned *width, unsigned *height);
 int ew_source_begin(void);
+int ew_source_local(const char *path);
 int ew_source_finish(uint32_t length);
+int ew_source_open_read(void);
 void ew_source_abort(void);
 unsigned char ew_source_byte(uint32_t offset);
 const char *ew_source_error(void);
