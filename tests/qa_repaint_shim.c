@@ -241,7 +241,6 @@ const char *qa_current_url(void) {return current;}
 /* Exercise the same renderer under the Nano-X compile-time paths. Real client
  * event/text transport is tested separately with the native Nano-X build. */
 #ifdef ELKSWEB_NANOX
-void ew_nanox_start_windowed(void) {}
 int ew_nanox_apply_resize(void) {return 0;}
 int ew_nanox_toggle_window(void) {
   ew_screen_width = ew_screen_width == 640 ? 320 : 640;

@@ -14,7 +14,7 @@
 int ew_screen_width, ew_screen_height, ew_pixel_aspect = 1, ew_color;
 static GR_WINDOW_ID window;
 static int desktop_w, desktop_h, window_w, window_h;
-static int resize_w, resize_h, windowed, start_windowed;
+static int resize_w, resize_h, windowed;
 #define MIN_WINDOW_W 240
 #define MIN_WINDOW_H 120
 static GR_GC_ID gc;
@@ -61,8 +61,6 @@ static void foreground(int ink)
     color = ink;
     GrSetGCForeground(gc, palette[ink]);
 }
-
-void ew_nanox_start_windowed(void) { start_windowed = 1; }
 
 static void dimensions(int w, int h)
 {
@@ -147,7 +145,7 @@ int ew_platform_init(const char *mode)
     window_h = desktop_h * 3 / 4;
     ew_color = info.ncolors >= 16;
     gc = GrNewGC();
-    if (!gc || !set_window(start_windowed)) {
+    if (!gc || !set_window(1)) {
         error = "cannot create Nano-X window";
         close_connection();
         return -1;

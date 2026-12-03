@@ -1383,15 +1383,15 @@ int main(int argc, char **argv) {
       video_mode=argv[++i];
 #ifdef ELKSWEB_NANOX
     else if (!strcmp(argv[i], "-window"))
-      ew_nanox_start_windowed();
+      continue; /* Compatibility with existing NXDSKTOP launchers. */
 #endif
     else if (!strcmp(argv[i], "-noimages"))
       load_images = 0;
     else if (!strcmp(argv[i], "-help") || !strcmp(argv[i], "--help")) {
       puts(EW_APP_NAME " " EW_VERSION "\n"
 #ifdef ELKSWEB_NANOX
-           "Ctrl-W or Alt+Enter fullscreen/window\n"
-           "Usage: webnx [-video nanox|pc98] [-window] [-invert] [-noimages] [http://URL or file]\n"
+           "Starts windowed. Ctrl-W or Alt+Enter fullscreen/window\n"
+           "Usage: webnx [-video nanox|pc98] [-invert] [-noimages] [http://URL or file]\n"
 #else
            "Usage: elksweb [-video cga|ega|vga|vga-mono|tandy|pcjr] [-invert] [-noimages] [http://URL or file]\n"
 #endif

@@ -159,7 +159,8 @@ int main(void)
     queue_reset();
 
     assert(ew_platform_init(NULL) == 0);
-    assert(ew_screen_width == 640 && ew_screen_height == 480);
+    assert((props & GR_WM_PROPS_CLOSEBOX) &&
+           ew_screen_width == 480 && ew_screen_height == 360);
     event = push(GR_EVENT_TYPE_KEY_DOWN);
     event->keystroke.wid = active;
     event->keystroke.ch = MWKEY_ENTER;
@@ -173,6 +174,8 @@ int main(void)
     event->keystroke.wid = active;
     event->keystroke.ch = 0x8d;
     assert(ew_getkey() == EW_KEY_WINDOW_MODE);
+    assert(ew_nanox_toggle_window());
+    assert((props & GR_WM_PROPS_NODECORATE) && ew_screen_width == 640);
     assert(ew_nanox_toggle_window());
     assert((props & GR_WM_PROPS_CLOSEBOX) && ew_screen_width == 480);
     event = push(GR_EVENT_TYPE_UPDATE);
