@@ -71,6 +71,9 @@ void ew_nanox_glyph(int x, int y, const unsigned char *glyph, int advance,
 #define EW_MOUSE_LEFT 1
 #define EW_MOUSE_RIGHT 2
 #define EW_MOUSE_MIDDLE 4
+/* Wheel pulses are reported in pressed, never in held buttons. */
+#define EW_MOUSE_WHEEL_UP 8
+#define EW_MOUSE_WHEEL_DOWN 16
 struct ew_mouse_event {
     int x, y;
     unsigned buttons, pressed, released;
