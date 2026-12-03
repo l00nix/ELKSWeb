@@ -185,7 +185,9 @@ These navigation shortcuts apply to normal page browsing. In an address or text 
 elksweb [-video cga|ega|vga|vga-mono|tandy|pcjr] [-invert] [-noimages] [http://URL or local-file]
 ```
 
-Without `-video`, ELKSWeb displays a text-console selector before entering graphics. Choose 1, 2, 3 or 5 (VGA monochrome) and press Enter; Enter alone selects CGA, and Q followed by Enter quits. Only detected modes are listed. `-video cga`, `-video ega` or `-video vga` bypasses the selector; unsupported modes fail without changing graphics or console settings.
+In real mode, without `-video`, ELKSWeb displays a text-console selector before entering graphics. Choose 1, 2, 3 or 5 (VGA monochrome) and press Enter; Enter alone selects CGA, and Q followed by Enter quits. Only detected modes are listed. `-video cga`, `-video ega` or `-video vga` bypasses the selector; unsupported modes fail without changing graphics or console settings.
+
+On protected-mode ELKS, direct `elksweb` uses hardware VGA at 640×480 in 16 colours by default. Use `-video vga-mono` for monochrome. It requires an 80×25 colour VGA console and an ELKS kernel with the VGA ROM-font handoff. Other direct display modes still use the real-mode BIOS. WebNX uses the Nano-X server instead.
 
 When the kernel confirms a Tandy or PCjr video reservation the selector also lists `4`, the 320×200 16-colour mode, and Enter alone selects it. `-video tandy` and `-video pcjr` are the same mode. On the colour display the default start page is `/lib/elksweb/color.htm` when installed. Colour images are stored at four bits per pixel, reduced while decoding to fit 616 pixels on VGA or 304 pixels on Tandy/PCjr, with a 200-row storage limit. Decoded pixel buffers are capped at 80 KB per page; transparency masks, compressed input and decoder working memory are additional. Images are retried at lower resolutions when memory is short, but can still become placeholders if all attempts fail.
 
