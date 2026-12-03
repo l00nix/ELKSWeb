@@ -29,6 +29,10 @@ int test_tcgetattr(int, struct termios *);
 int test_tcsetattr(int, int, const struct termios *);
 int test_isatty(int);
 unsigned ew_test_bios_video(unsigned, unsigned *);
+int ew_test_video_kernel_mode(void);
+int ew_test_hwvga_probe(void);
+void ew_test_hwvga_init(void);
+void ew_test_hwvga_restore(void);
 void ew_test_video_register(unsigned, unsigned);
 #define open test_open
 #define close test_close
@@ -57,6 +61,7 @@ static unsigned char expected[65536];
 static int oracle_right=640, oracle_top, oracle_bottom=480;
 static int adapter=3, current_mode=3, mode_failure, terminal=1;
 static int opens, closes, sets, graphics_lock, keyboard_lock, mice;
+static int kernel_mode, hwvga_present = 1, hw_probes, hw_enters, hw_restores;
 static int open_error, console_flags, stdin_flags=O_RDWR, graph_failure, graph_calls, flag_failure;
 static int get_failure, term_failure;
 static unsigned prompt_bytes;
@@ -89,7 +94,7 @@ ssize_t test_read(int fd,void *p,size_t n) {
  }
  return i;
 }
-ssize_t test_write(int fd,const void *p,size_t n) {(void)p;assert(fd==3);assert(!graphics_lock);if(!sets)prompt_bytes+=n;return n;}
+ssize_t test_write(int fd,const void *p,size_t n) {(void)p;assert(fd==3);assert(!graphics_lock);if(!sets && !hw_enters)prompt_bytes+=n;return n;}
 int test_ioctl(int fd,unsigned long request,...) {
  assert(fd==3);
  if(request==DCGET_GRAPH){if(++graph_calls==graph_failure)return -1;assert(!graphics_lock);++graphics_lock;}
@@ -104,7 +109,16 @@ int test_tcsetattr(int fd,int action,const struct termios *term) {
  (void)action;assert(fd==3);if(term_failure){--term_failure;return -1;}console_term=*term;return 0;
 }
 int test_isatty(int fd) {assert(fd==0);return terminal;}
+int ew_test_video_kernel_mode(void) { return kernel_mode; }
+int ew_test_hwvga_probe(void) { assert(graphics_lock); ++hw_probes; return hwvga_present; }
+void ew_test_hwvga_init(void) {
+ assert(graphics_lock && current_mode==3); current_mode=18; ++hw_enters;
+}
+void ew_test_hwvga_restore(void) {
+ assert(graphics_lock && current_mode==18); current_mode=3; ++hw_restores;
+}
 unsigned ew_test_bios_video(unsigned ax,unsigned *bx) {
+ assert(kernel_mode==EW_KERNEL_REAL);
  if(ax==0x1a00) {
    if(adapter==3) { *bx=8;return 0x1a; }
    if(adapter==5) { *bx=11;return 0x1a; }
@@ -253,6 +267,27 @@ int main(int argc,char **argv) {
  else if(!strcmp(which,"denied")) {open_error=EACCES;assert(ew_platform_init("cga")==-1);untouched();}
  else if(!strcmp(which,"redirected")) {terminal=0;stdin_flags=O_RDONLY;assert(!ew_platform_init("cga"));assert(stdin_flags==O_RDONLY);ew_platform_shutdown();assert(stdin_flags==O_RDONLY);stdin_flags=O_RDWR;restored();}
  else if(!strcmp(which,"cooked")) {assert(!ew_platform_init("cga"));assert(!keyboard_lock);ew_platform_shutdown();restored();}
+ else if(!strcmp(which,"pm_repeat")) {
+  kernel_mode=EW_KERNEL_PROTECTED;
+  assert(!ew_platform_init(0));assert(ew_color && ew_screen_height==480);
+  ew_platform_shutdown();restored();
+  assert(!ew_platform_init("vga-mono"));assert(!ew_color && ew_screen_height==480);
+  ew_platform_shutdown();restored();
+  assert(hw_probes==2 && hw_enters==2 && hw_restores==2 && !sets && !prompt_bytes);
+ }
+ else if(!strcmp(which,"pm_reject")) {
+  kernel_mode=EW_KERNEL_PROTECTED;
+  assert(ew_platform_init("tandy")==-1);restored();untouched();
+  assert(strstr(ew_platform_error(),"Protected mode") && !hw_probes);
+  hwvga_present=0;
+  assert(ew_platform_init(0)==-1);restored();untouched();
+  assert(hw_probes==1 && !hw_enters && !hw_restores);
+ }
+ else if(!strcmp(which,"unknown_mode")) {
+  kernel_mode=EW_KERNEL_UNKNOWN;
+  assert(ew_platform_init("vga")==-1);restored();untouched();
+  assert(strstr(ew_platform_error(),"kernel mode") && !hw_probes);
+ }
  else if(!strcmp(which,"reinit")) {assert(!ew_platform_init("vga"));ew_platform_shutdown();assert(!ew_platform_init("cga"));assert(ew_screen_height==200);ew_platform_shutdown();restored();}
  else assert(0);
  return 0;
@@ -311,6 +346,9 @@ class VideoModes(unittest.TestCase):
     def test_access_denied_does_not_fallback(self): self.run_case('denied')
     def test_redirected_stdin_is_not_used_or_modified(self): self.run_case('redirected')
     def test_hp_cooked_keys_do_not_request_raw_scancodes(self): self.run_case('cooked')
+    def test_protected_default_and_mono_restore_without_bios(self): self.run_case('pm_repeat')
+    def test_protected_rejections_leave_console_usable(self): self.run_case('pm_reject')
+    def test_unknown_kernel_refuses_bios_before_touching_hardware(self): self.run_case('unknown_mode')
     def test_shutdown_and_reinit_geometry(self): self.run_case('reinit')
 
 if __name__ == '__main__': unittest.main()

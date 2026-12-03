@@ -15,6 +15,9 @@ export PATH="$app_root/build/host-tools:$PATH"
 cflags=(-march=i8086 -mtune=i8086 -mcmodel=medium -melks-libc
     -Os -Wall -Wextra -fstack-usage
     -fno-builtin-printf -fno-builtin-fprintf -I./src -I./platform -I./font)
+if [[ -r "$TOPDIR/elkscmd/gui/vga-hwinit.c" ]]; then
+    cflags+=(-DEW_ELKS_HWVGA "-I$TOPDIR/elkscmd/gui")
+fi
 mkdir -p build/obj
 rm -f build/obj/*.o build/obj/*.su
 : > build/compiler-command.txt

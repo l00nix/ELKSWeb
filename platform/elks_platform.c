@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 #include "elks_platform.h"
+#include "elks_hwvga.h"
 #include "elks_keys.h"
 #include "elks_mouse.h"
 #include "elks_tandy.h"
@@ -28,7 +29,7 @@ typedef unsigned char __far *far_bytes;
 #endif
 
 static int console_fd = -1;
-static int locked, raw_keys, term_saved, old_mode = -1;
+static int locked, raw_keys, term_saved, old_mode = -1, hwvga_active;
 static struct termios saved_term;
 static struct ew_key_state keys;
 static const char *last_error = "";
@@ -52,6 +53,10 @@ static unsigned char cursor_hand;
 #define video_register ew_test_video_register
 #define color_probe ew_test_color_probe
 unsigned ew_test_color_probe(void);
+#define ew_video_kernel_mode ew_test_video_kernel_mode
+#define ew_hwvga_probe ew_test_hwvga_probe
+#define ew_hwvga_init ew_test_hwvga_init
+#define ew_hwvga_restore ew_test_hwvga_restore
 void ew_test_copy_video_row(unsigned to, unsigned from, unsigned count);
 #else
 /* Mode 09h borrows conventional RAM. Only the kernel knows whether that RAM
@@ -171,7 +176,7 @@ int ew_platform_init(const char *requested)
 {
     struct termios term;
     const char *cooked;
-    int mode;
+    int mode, kernel_mode;
     if (console_fd >= 0) return 0;
     /* Graphics always use the local display. Use its keyboard as well,
      * regardless of the launching terminal or a serial /dev/console. */
@@ -185,17 +190,34 @@ int ew_platform_init(const char *requested)
     if (tcgetattr(console_fd, &saved_term) < 0) goto failed;
     term_saved = 1;
     term = saved_term;
-    if (!requested) {
-        /* ELKS suppresses text and echo while graphics are locked. The
-         * initial probe rejects a busy console; reacquire after the menu. */
-        ioctl(console_fd, DCREL_GRAPH, (void *)0);
-        locked = 0;
-        term.c_lflag |= ICANON | ECHO;
-        term.c_iflag = (term.c_iflag & ~(INLCR | IGNCR)) | ICRNL;
-        last_error = "Cannot set console input mode";
-        if (tcsetattr(console_fd, TCSANOW, &term) < 0) goto failed;
+    kernel_mode = ew_video_kernel_mode();
+    if (kernel_mode == EW_KERNEL_UNKNOWN) {
+        last_error = "Cannot determine ELKS kernel mode; BIOS video calls are unsafe";
+        goto failed;
     }
-    mode=video_choose(requested,video_capabilities());
+    if (kernel_mode == EW_KERNEL_PROTECTED) {
+        /* The protected ELKS IDT replaces the real-mode INT 10h vector.
+         * Unlike the BIOS selector, HWVGA must never call it. */
+        last_error = "Protected mode supports only -video vga or vga-mono";
+        if (requested && strcmp(requested, "vga") && strcmp(requested, "vga-mono"))
+            goto failed;
+        last_error = "Protected mode requires hardware VGA with an 80x25 color console";
+        if (!ew_hwvga_probe()) goto failed;
+        color_segment = 0;
+        mode = video_choose(requested ? requested : "vga", 4);
+    } else {
+        if (!requested) {
+            /* ELKS suppresses text and echo while graphics are locked. The
+             * initial probe rejects a busy console; reacquire after the menu. */
+            ioctl(console_fd, DCREL_GRAPH, (void *)0);
+            locked = 0;
+            term.c_lflag |= ICANON | ECHO;
+            term.c_iflag = (term.c_iflag & ~(INLCR | IGNCR)) | ICRNL;
+            last_error = "Cannot set console input mode";
+            if (tcsetattr(console_fd, TCSANOW, &term) < 0) goto failed;
+        }
+        mode=video_choose(requested,video_capabilities());
+    }
     if (mode<=0) {
         ew_platform_shutdown();
         return mode ? -1 : 1;
@@ -227,10 +249,15 @@ int ew_platform_init(const char *requested)
     /* The original Tandy 1000 keyboard has its own arrow/Home scan codes. */
     cooked = getenv("ELKSWEB_KEYBOARD");
     keys.tandy = cooked && *cooked ? !strcmp(cooked, "tandy") : color_segment == 0x9800;
-    old_mode = bios_video(0x0f00,0) & 0x7f;
-    bios_video(mode,0);
-    last_error = "BIOS could not select the requested graphics mode";
-    if ((bios_video(0x0f00,0) & 0x7f) != (unsigned)mode) goto failed;
+    if (kernel_mode == EW_KERNEL_PROTECTED) {
+        ew_hwvga_init();
+        hwvga_active = 1;
+    } else {
+        old_mode = bios_video(0x0f00,0) & 0x7f;
+        bios_video(mode,0);
+        last_error = "BIOS could not select the requested graphics mode";
+        if ((bios_video(0x0f00,0) & 0x7f) != (unsigned)mode) goto failed;
+    }
     ew_color=mode==EW_VIDEO_TANDY || planar_color;
     ew_screen_width=mode==EW_VIDEO_TANDY ? EW_TANDY_WIDTH : 640;
     ew_screen_height=mode==EW_VIDEO_CGA || mode==EW_VIDEO_TANDY ? 200 : mode==EW_VIDEO_EGA ? 350 : 480;
@@ -259,7 +286,7 @@ failed:
 
 void ew_platform_shutdown(void)
 {
-    int had_video = old_mode >= 0;
+    int had_video = hwvga_active || old_mode >= 0;
     if (console_fd < 0) return;
     ew_cursor_hide();
     ew_mouse_shutdown();
@@ -270,7 +297,10 @@ void ew_platform_shutdown(void)
     /* A cancelled selector still has a blocking descriptor. */
     if (term_saved && fcntl(console_fd, F_SETFL, O_RDWR | O_NONBLOCK) >= 0)
         drain_input();
-    if (old_mode >= 0) {
+    if (hwvga_active) {
+        ew_hwvga_restore();
+        hwvga_active = 0;
+    } else if (old_mode >= 0) {
         bios_video((unsigned)old_mode,0);
         old_mode = -1;
     }
@@ -282,7 +312,7 @@ void ew_platform_shutdown(void)
         tcsetattr(console_fd, TCSAFLUSH, &saved_term);
         term_saved = 0;
     }
-    /* Synchronize the kernel's logical cursor with the cleared BIOS screen. */
+    /* Synchronize the kernel's logical cursor with the cleared text screen. */
     if (had_video) write(console_fd, "\033[H\033[2J", 7);
     close(console_fd);
     console_fd = -1;

@@ -29,7 +29,11 @@ set --
 for source in src/*.c platform/*.c image/*.c font/*.c; do
     object=build/obj/$(printf '%s' "${source%.c}" | tr / _).o
     # cflags is a fixed list of compiler options, intentionally word-split.
-    ia16-elf-gcc $cflags -c "$source" -o "$object"
+    if [ "$source" = platform/elks_hwvga.c ] && [ -r "$TOPDIR/elkscmd/gui/vga-hwinit.c" ]; then
+        ia16-elf-gcc $cflags -DEW_ELKS_HWVGA "-I$TOPDIR/elkscmd/gui" -c "$source" -o "$object"
+    else
+        ia16-elf-gcc $cflags -c "$source" -o "$object"
+    fi
     set -- "$@" "$object"
 done
 ia16-elf-gcc $cflags -Wl,-Map,build/elksweb.map "$@" -o build/elksweb
