@@ -352,3 +352,20 @@ void qa_download_name(const char *name) {
   download_name[sizeof(download_name)-1]=0;
   download_pos=strlen(download_name);dirty=DRAW_ALL;draw();
 }
+
+#ifdef ELKSWEB_NANOX
+int qa_picker_tick(void) {
+  poll_picker();
+  if (dirty) draw();
+  return picker_pid > 0;
+}
+void qa_picker_click(void) {
+  struct ew_mouse_event e;
+  memset(&e, 0, sizeof(e));
+  e.x = download_button_x() + 92;
+  e.y = 132;
+  e.buttons = e.pressed = EW_MOUSE_LEFT;
+  mouse_event(&e);
+  if (dirty) draw();
+}
+#endif

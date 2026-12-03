@@ -3,6 +3,7 @@
  */
 #ifdef ELKSWEB_NANOX
 #include <errno.h>
+#include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -61,16 +62,20 @@ static void foreground(int ink)
 int ew_platform_init(const char *mode)
 {
     GR_SCREEN_INFO info;
+    int server;
     if (mode && strcmp(mode, "nanox") && strcmp(mode, "pc98")) {
         error = "this build uses Nano-X; select -video nanox or -video pc98";
         return -1;
     }
     lifecycle_log("GrOpen begin", -1);
-    if (GrOpen() < 0) {
+    server = GrOpen();
+    if (server < 0) {
         lifecycle_log("GrOpen failed", errno);
         error = "cannot connect to Nano-X; check server availability and free memory";
         return -1;
     }
+    /* Do not leave the browser connection open in an on-demand dialog. */
+    (void)fcntl(server, F_SETFD, FD_CLOEXEC);
     lifecycle_log("connected", -1);
     GrGetScreenInfo(&info);
     if (info.cols < 320 || info.cols > 640 || info.rows < 200 || info.rows > 480) {

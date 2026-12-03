@@ -12,6 +12,10 @@
 #include <unistd.h>
 #include <fcntl.h>
 #include <errno.h>
+#ifdef ELKSWEB_NANOX
+#include <sys/stat.h>
+#include <sys/wait.h>
+#endif
 
 static char current[EW_URL], address[EW_URL], status[96];
 static const char *loading_url;
@@ -42,6 +46,15 @@ static int download_edit, image_save;
 static char download_name[128];
 static unsigned download_pos;
 static int download_button;
+#ifdef ELKSWEB_NANOX
+#define DOWNLOAD_CONTROLS 3
+static pid_t picker_pid;
+static int picker_fd;
+static unsigned picker_used;
+static char picker_result[128];
+#else
+#define DOWNLOAD_CONTROLS 2
+#endif
 /* Positive value is the page image run index plus one; -1 means viewer controls. */
 static int image_menu, image_menu_x, image_menu_y;
 #define IMAGE_MENU_W 116
@@ -108,7 +121,13 @@ static int run_ink(const struct ew_run EW_FAR *r) {
 }
 static int download_x(void) { return hx(77); }
 static int download_w(void) { return hx(468); }
-static int download_button_x(void) { return ew_color ? (PW - 75) / 2 : 273; }
+static int download_button_x(void) {
+#ifdef ELKSWEB_NANOX
+  return (PW - 158) / 2;
+#else
+  return ew_color ? (PW - 75) / 2 : 273;
+#endif
+}
 static int text_field(unsigned kind) {
   return kind == EW_RUN_FIELD || kind == EW_RUN_PASSWORD ||
          kind == EW_RUN_TEXTAREA;
@@ -212,6 +231,117 @@ static void message(const char *s) {
   status[sizeof(status) - 1] = 0;
   dirty |= DRAW_STATUS;
 }
+#ifdef ELKSWEB_NANOX
+/* Keep the current download and event loop alive while nxselect owns its UI. */
+static void cancel_picker(void) {
+  if (picker_pid > 0) {
+    kill(picker_pid, SIGKILL);
+    while (waitpid(picker_pid, NULL, 0) == (pid_t)-1 && errno == EINTR) {}
+    close(picker_fd);
+    picker_pid = 0;
+  }
+}
+static void browse_download(void) {
+  int fds[2];
+  static char *args[] = {"nxselect", "--directory", NULL};
+  if (picker_pid > 0) return;
+  if (pipe(fds) < 0) {
+    message("Cannot start folder picker; type a path");
+    return;
+  }
+  if (fcntl(fds[0], F_SETFL, O_NONBLOCK) < 0)
+    picker_pid = (pid_t)-1;
+  else
+    picker_pid = vfork();
+  if (picker_pid == 0) {
+    close(fds[0]);
+    if (fds[1] == STDOUT_FILENO || dup2(fds[1], STDOUT_FILENO) >= 0) {
+      if (fds[1] != STDOUT_FILENO) close(fds[1]);
+#ifdef ELKS
+      /* ELKS execvp grows the heap while searching PATH: not under vfork. */
+      execv("/bin/nxselect", args);
+#else
+      execvp(args[0], args);
+#endif
+    }
+    _exit(127);
+  }
+  close(fds[1]);
+  if (picker_pid == (pid_t)-1) {
+    picker_pid = 0;
+    close(fds[0]);
+    message("Cannot start folder picker; type a path");
+    return;
+  }
+  picker_fd = fds[0];
+  picker_used = 0;
+  message("Choose a folder, or press Esc to cancel");
+}
+static int read_picker(void) {
+  int n;
+  do {
+    n = read(picker_fd, picker_result + picker_used,
+             sizeof(picker_result) - picker_used);
+  } while (n < 0 && errno == EINTR);
+  if (n > 0) picker_used += n;
+  return picker_used < sizeof(picker_result) &&
+         (n >= 0 || errno == EAGAIN || errno == EWOULDBLOCK);
+}
+static void poll_picker(void) {
+  struct stat st;
+  const char *leaf;
+  unsigned n, len, slash;
+  int status;
+  pid_t got;
+  if (picker_pid <= 0) return;
+  if (!read_picker()) {
+    cancel_picker();
+    message("Invalid folder picker result; type a path");
+    return;
+  }
+  got = waitpid(picker_pid, &status, WNOHANG);
+  if (!got || (got == (pid_t)-1 && errno == EINTR)) return;
+  /* Read once more after the worker stopped to catch its last write. */
+  n = read_picker();
+  close(picker_fd);
+  picker_pid = 0;
+  if (got == (pid_t)-1 || !WIFEXITED(status) || WEXITSTATUS(status)) {
+    message("Folder picker unavailable; type a path");
+    return;
+  }
+  if (!n || picker_used == 0 || picker_result[picker_used - 1] != '\n')
+    goto invalid;
+  picker_result[--picker_used] = 0;
+  if (!strcmp(picker_result, "[]")) {
+    message("Folder selection cancelled");
+    return;
+  }
+  /* Never accept a file from an older picker that ignored --directory. */
+  for (n = 0; n < picker_used; n++)
+    if ((unsigned char)picker_result[n] < 32 || picker_result[n] == 127)
+      goto invalid;
+  if (picker_result[0] != '/' || stat(picker_result, &st) || !S_ISDIR(st.st_mode))
+    goto invalid;
+  leaf = strrchr(download_name, '/');
+  leaf = leaf ? leaf + 1 : download_name;
+  len = strlen(leaf);
+  slash = picker_result[picker_used - 1] != '/';
+  if (!len || !strcmp(leaf, ".") || !strcmp(leaf, "..") ||
+      picker_used + slash + len >= sizeof(download_name))
+    goto invalid;
+  /* Move first: leaf may be inside download_name. */
+  memmove(download_name + picker_used + slash, leaf, len + 1);
+  memcpy(download_name, picker_result, picker_used);
+  if (slash) download_name[picker_used] = '/';
+  download_pos = picker_used + slash + len;
+  download_button = 0;
+  dirty |= DRAW_DOWNLOAD;
+  message("Folder selected; review the filename, then save");
+  return;
+invalid:
+  message("Need an nxselect folder picker; type a path");
+}
+#endif
 static void textn(int x, int y, const char EW_FAR *s, unsigned n, int f, int b,
                   unsigned st) {
   unsigned i;
@@ -666,9 +796,16 @@ static void draw(void) {
     x = download_button_x();
     ew_fillrect(x + 1, 129, 73, EW_CONTROL_HEIGHT - 2, ew_color ? pal[R_FACE] : b);
     ew_rect(x, 128, 75, EW_CONTROL_HEIGHT, pal[R_EDGE]);
-    if (download_button) ew_rect(x + 1, 129, 73, EW_CONTROL_HEIGHT-2, pal[R_LINK]);
+    if (download_button == 1) ew_rect(x + 1, 129, 73, EW_CONTROL_HEIGHT-2, pal[R_LINK]);
     textn(x + 8, 130, image_save ? "Save" : "Download", image_save ? 4 : 8,
           pal[R_FACE_TEXT], pal[R_FACE], 0);
+#ifdef ELKSWEB_NANOX
+    x += 83;
+    ew_fillrect(x + 1, 129, 73, EW_CONTROL_HEIGHT - 2, ew_color ? pal[R_FACE] : b);
+    ew_rect(x, 128, 75, EW_CONTROL_HEIGHT, pal[R_EDGE]);
+    if (download_button == 2) ew_rect(x + 1, 129, 73, EW_CONTROL_HEIGHT-2, pal[R_LINK]);
+    textn(x + 8, 130, "Browse", 6, pal[R_FACE_TEXT], pal[R_FACE], 0);
+#endif
     ew_clip(SW, 0, EW_SCREEN_HEIGHT);
   }
   if (image_menu) draw_image_menu();
@@ -1017,9 +1154,25 @@ static void key(int k) {
     return;
   }
   if (download_edit) {
+#ifdef ELKSWEB_NANOX
+    if (picker_pid > 0) {
+      if (k == EW_KEY_ESC) {
+        cancel_picker();
+        message("Folder selection cancelled");
+      }
+      return;
+    }
+    if (download_button == 2 && (k == EW_KEY_ENTER || k == ' ')) {
+      browse_download();
+      return;
+    }
+#endif
     n = strlen(download_name);
     if (k == EW_KEY_ESC) { download_edit = 0; dirty |= DRAW_PAGE | DRAW_TITLE | DRAW_ADDRESS; message(image_save ? "Image save cancelled" : "Download cancelled"); }
-    else if (k == EW_KEY_TAB || k == EW_KEY_BACKTAB) download_button = !download_button;
+    else if (k == EW_KEY_TAB)
+      download_button = (download_button + 1) % DOWNLOAD_CONTROLS;
+    else if (k == EW_KEY_BACKTAB)
+      download_button = (download_button + DOWNLOAD_CONTROLS - 1) % DOWNLOAD_CONTROLS;
     else if (k == EW_KEY_F6 || k == 12) { download_edit = 0; dirty |= DRAW_PAGE | DRAW_TITLE; key(k); }
     else if (k == EW_KEY_ENTER || (download_button && k == ' ')) {
       static unsigned char buffer[512];
@@ -1411,10 +1564,23 @@ static void mouse_event(const struct ew_mouse_event *event) {
     return;
   }
   if (download_edit) {
+#ifdef ELKSWEB_NANOX
+    if (picker_pid > 0) return;
+#endif
     if (event->pressed & EW_MOUSE_LEFT) {
       if (mouse_y >= 128 && mouse_y < 128+EW_CONTROL_HEIGHT &&
-          mouse_x >= download_button_x() && mouse_x < download_button_x() + 75)
+          mouse_x >= download_button_x() && mouse_x < download_button_x() + 75) {
+        download_button = 1;
         key(EW_KEY_ENTER);
+      }
+#ifdef ELKSWEB_NANOX
+      else if (mouse_y >= 128 && mouse_y < 128+EW_CONTROL_HEIGHT &&
+               mouse_x >= download_button_x()+83 && mouse_x < download_button_x()+158) {
+        download_button = 2;
+        dirty |= DRAW_DOWNLOAD;
+        browse_download();
+      }
+#endif
       else if (mouse_y >= 102 && mouse_y < 102+EW_CONTROL_HEIGHT &&
                mouse_x >= download_x() && mouse_x < download_x() + download_w()) {
         unsigned start = 0;
@@ -1648,6 +1814,7 @@ int main(int argc, char **argv) {
   load(url, NULL, 1);
   while (!stopping) {
 #ifdef ELKSWEB_NANOX
+    poll_picker();
     if (ew_platform_exposed()) dirty |= DRAW_FRAME;
 #endif
     if (dirty)
@@ -1667,6 +1834,9 @@ int main(int argc, char **argv) {
     else
       usleep(10000);
   }
+#ifdef ELKSWEB_NANOX
+  cancel_picker();
+#endif
   ew_images_clear();
   for (i = 0; i < hcount; i++) ew_far_free(history[i]);
   ew_platform_shutdown();
