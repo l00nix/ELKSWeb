@@ -18,7 +18,7 @@ SHIM=r'''
 #include "ROW1_SHIM"
 #include "elks_platform.h"
 #include <string.h>
-static unsigned count;
+static unsigned count,rects;
 static unsigned char frame[200][640];
 static int clip_top,clip_bottom;
 void ew_pixel(int x,int y,int color) {
@@ -28,6 +28,7 @@ void ew_pixel(int x,int y,int color) {
 }
 void ew_fillrect(int x,int y,int w,int h,int color) {
   int row,col;
+  ++rects;
   for(row=0;row<h;++row)for(col=0;col<w;++col)ew_pixel(x+col,y+row,color);
 }
 void ew_vline(int x,int y,int h,int color) { ew_fillrect(x,y,1,h,color); }
@@ -40,10 +41,11 @@ int alt_point(unsigned i,int x,int y,unsigned *mx,unsigned *my) {
 }
 unsigned alt_flags(unsigned i) {return ew_doc.links[i].flags;}
 unsigned alt_render(unsigned i,int x,int y,int top,int bottom) {
-  count=0;memset(frame,0,sizeof(frame));
+  count=rects=0;memset(frame,0,sizeof(frame));
   clip_top=top<0?0:top;clip_bottom=bottom>200?200:bottom;
   ew_image_draw(&ew_doc.runs[i],x,y,top,bottom,0);return count;
 }
+unsigned alt_rects(void) {return rects;}
 unsigned alt_bad_pixels(void) {
   unsigned bad=0;int x,y;
   for(y=0;y<200;y++)for(x=0;x<640;x++)
@@ -133,6 +135,30 @@ class ImageAlt(unittest.TestCase):
                                (0,18,22,192),(0,185,22,192),(0,-20,0,200)):
             self.assertGreater(self.lib.alt_render(i,x,y,top,bottom),0)
             self.assertEqual(self.lib.alt_bad_pixels(),0,(x,y,top,bottom))
+
+    def test_placeholder_batches_border_with_exact_pixel_parity(self):
+        i=self.parse('<img src="missing.gif" width=152 height=51>')[0]
+        w=self.lib.qa_run_length(i)
+        h=self.lib.qa_run_width_field(i)
+        self.lib.alt_render(i,20,40,0,200)
+        self.assertEqual(self.lib.alt_rects(),4)
+        for x,y,top,bottom in ((20,40,0,200),(-1,40,0,200),(630,40,0,200),
+                               (20,10,30,40),(20,10,30,65),(20,-60,0,200)):
+            self.lib.alt_render(i,x,y,top,bottom)
+            expected=bytearray(640*200)
+            for xx in range(max(x,0),min(x+w,640)):
+                for yy in range(max(y,top),min(y+h,bottom)):
+                    if xx in (x,x+w-1) or yy in (y,y+h-1):
+                        expected[yy*640+xx]=1
+            actual=bytearray(C.string_at(self.lib.alt_pixels(),640*200))
+            # The independent border oracle need not know the question-mark
+            # glyph. Existing ALT tests separately cover label clipping.
+            if x+2>=0:
+                for yy in range(max(y+2,top),min(y+15,bottom,y+h-1)):
+                    for xx in range(x+2,min(x+12,640,x+w-1)):
+                        actual[yy*640+xx]=0
+            self.assertEqual(actual,expected)
+            self.assertLessEqual(self.lib.alt_rects(),4)
 
     def test_partial_label_pixels_equal_crop_of_full_label(self):
         i=self.parse('<img src="missing.gif" width=150 height=120 alt="Clipped label">')[0]

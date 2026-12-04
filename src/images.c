@@ -298,14 +298,16 @@ static void image_placeholder(const struct ew_run EW_FAR *r,int x,int y,
   long right=(long)x+r->n-1, last=(long)y+r->w-1;
   int left=x<0 ? 0 : x, end=right>=EW_SCREEN_WIDTH ? EW_SCREEN_WIDTH-1 : (int)right;
   int first=y<top ? top : y, finish=last>=bottom ? bottom-1 : (int)last;
-  int col,row,cursor,advance,color=ew_color ? inverse : inverse ? 1 : 0;
-  for (col=left;col<=end;++col) {
-    if (y>=top && y<bottom) ew_pixel(col,y,color);
-    if (last>=top && last<bottom && last!=y) ew_pixel(col,(int)last,color);
+  int cursor,advance,color=ew_color ? inverse : inverse ? 1 : 0;
+  if (left<=end) {
+    if (y>=top && y<bottom) ew_fillrect(left,y,end-left+1,1,color);
+    if (last>=top && last<bottom && last!=y)
+      ew_fillrect(left,(int)last,end-left+1,1,color);
   }
-  for (row=first;row<=finish;++row) {
-    if (x>=0 && x<EW_SCREEN_WIDTH) ew_pixel(x,row,color);
-    if (right>=0 && right<EW_SCREEN_WIDTH && right!=x) ew_pixel((int)right,row,color);
+  if (first<=finish) {
+    if (x>=0 && x<EW_SCREEN_WIDTH) ew_fillrect(x,first,1,finish-first+1,color);
+    if (right>=0 && right<EW_SCREEN_WIDTH && right!=x)
+      ew_fillrect((int)right,first,1,finish-first+1,color);
   }
   /* Keep glyphs inside the image; the active display clip crops partial
    * rows at viewport/exposed-strip edges, just like ordinary page text. */
