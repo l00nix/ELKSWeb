@@ -11,7 +11,7 @@ static unsigned count, next, polls;
 
 static GR_WINDOW_ID active, previous;
 static GR_WM_PROPS props;
-static int last_width, last_height, deny_create;
+static int last_x, last_y, last_width, last_height, deny_create;
 
 int GrOpen(void) { return 0; }
 void GrClose(void) {}
@@ -27,9 +27,9 @@ void GrSetGCUseBackground(GR_GC_ID gc, GR_BOOL use) { (void)gc; (void)use; }
 GR_WINDOW_ID GrNewWindowEx(GR_WM_PROPS flags, const char *title, GR_WINDOW_ID parent,
                           GR_COORD x, GR_COORD y, GR_SIZE w, GR_SIZE h, GR_COLOR bg)
 {
-    (void)title; (void)parent; (void)x; (void)y; (void)bg;
+    (void)title; (void)parent; (void)bg;
     if (deny_create) return 0;
-    props = flags; last_width = w; last_height = h;
+    props = flags; last_x = x; last_y = y; last_width = w; last_height = h;
     previous = active;
     return ++active;
 }
@@ -158,7 +158,13 @@ int main(void)
     assert(mouse.buttons == EW_MOUSE_LEFT && !mouse.pressed && !mouse.released);
     queue_reset();
 
+    ew_nanox_start_windowed();
     assert(ew_platform_init(NULL) == 0);
+    assert(last_x == -1 && last_y == -1);
+    assert((props & GR_WM_PROPS_CAPTION) && !(props & GR_WM_PROPS_NOAUTOMOVE));
+    assert(ew_screen_width == 480 && ew_screen_height == 360);
+    assert(ew_nanox_toggle_window());
+    assert(last_x == 0 && last_y == 0 && (props & GR_WM_PROPS_NODECORATE));
     assert(ew_screen_width == 640 && ew_screen_height == 480);
     event = push(GR_EVENT_TYPE_KEY_DOWN);
     event->keystroke.wid = active;
@@ -175,6 +181,7 @@ int main(void)
     assert(ew_getkey() == EW_KEY_WINDOW_MODE);
     assert(ew_nanox_toggle_window());
     assert((props & GR_WM_PROPS_CLOSEBOX) && ew_screen_width == 480);
+    assert(last_x == 8 && last_y == 24 && (props & GR_WM_PROPS_NOAUTOMOVE));
     event = push(GR_EVENT_TYPE_UPDATE);
     event->update.wid = active;
     event->update.utype = GR_UPDATE_SIZE;

@@ -79,8 +79,14 @@ static int set_window(int decorated)
         GR_WM_PROPS_APPFRAME | GR_WM_PROPS_CAPTION | GR_WM_PROPS_CLOSEBOX |
         GR_WM_PROPS_NOAUTOMOVE | GR_WM_PROPS_NOAUTORESIZE : GR_WM_PROPS_NODECORATE;
     GR_WINDOW_ID old = window;
-    GR_WINDOW_ID next = GrNewWindowEx(props, EW_APP_NAME, GR_ROOT_WINDOW_ID,
-                                      decorated ? 8 : 0, decorated ? 24 : 0,
+    int auto_place = decorated && !old;
+    GR_WINDOW_ID next;
+    /* Let the window manager place a new browser. Keep the old coordinates
+     * for fullscreen and for windows recreated by the mode toggle. */
+    if (auto_place) props &= ~GR_WM_PROPS_NOAUTOMOVE;
+    next = GrNewWindowEx(props, EW_APP_NAME, GR_ROOT_WINDOW_ID,
+                                      auto_place ? -1 : decorated ? 8 : 0,
+                                      auto_place ? -1 : decorated ? 24 : 0,
                                       w, h, GR_RGB(0,0,0));
     if (!next) return 0;
     window = next;
