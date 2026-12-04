@@ -282,6 +282,30 @@ class ColorLayout(unittest.TestCase):
         self.parse(html, 0)
         self.assertEqual([self.lib.page_color(i) for i in range(3)], [0, 0, 0])
 
+    def test_inline_body_css_is_limited_and_resets(self):
+        plain = '<p>same line</p><p>next line</p>'
+        legacy = '<body bgcolor=navy text=lime><center>' + plain + '</center>'
+        expected = self.parse(legacy, 1)
+        candidate = ('<body bgcolor=red style="unsupported:f([x;y]); '
+                     "ignored:';color:red'; /*border: 0*/ "
+                     'CoLoR: lime; background-color:#000080; text-align:center">'
+                     + plain)
+        self.assertEqual(self.parse(candidate, 1), expected)
+        self.assertEqual([self.lib.page_color(i) for i in range(3)], [17, 26, 0])
+        self.assertEqual(self.parse(candidate, 0), self.parse(plain, 0))
+        self.assertEqual(self.parse(candidate.replace('center','right'), 1)[0][2],
+                         312-self.lib.ew_body_width(b'same line', 9, 0))
+        self.assertEqual(self.parse(candidate.replace('center','left'), 1),
+                         self.parse(plain, 1))
+
+    def test_invalid_unsupported_and_truncated_styles_do_not_override_legacy(self):
+        for style in ('color:0f0', 'color:#1234', "unknown:';color:lime",
+                      'unknown:[0);color:lime', 'unknown: x /* ;color:lime',
+                      'color:lime;' + 'x'*800):
+            document = '<body text=navy style="%s"><div style="color:lime">x</div>' % style
+            self.parse(document, 1)
+            self.assertEqual(self.lib.page_color(1), 17, style)
+
     def test_monochrome_layout_ignores_colour_markup(self):
         colored = '<body bgcolor=navy><p>one <font color=red>two</font> three <font color="#00f">four</font></p>'
         plain = '<body><p>one <font>two</font> three <font>four</font></p>'

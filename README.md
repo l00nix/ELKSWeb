@@ -142,7 +142,8 @@ Tandy/PCjr colour mode needs the matching [Tandy kernel](https://github.com/astr
 
 ## Limitations
 
-- HTTP only; no native TLS, CSS or JavaScript. `HTTP_PROXY` is supported, but HTTPS conversion requires an external service and is not provided here.
+- HTTP only; no native TLS or JavaScript. `HTTP_PROXY` is supported, but HTTPS conversion requires an external service and is not provided here.
+- On colour displays, inline `<body style="...">` supports `color`, `background-color` and `text-align: left | center | right`. Style sheets and other CSS declarations are not applied.
 - Graphics adapter detection is conservative: unsupported or unrecognized modes are rejected. EGA image aspect correction is approximate, and displayed images retain a 200-row limit in every mode.
 - Large or complex pages can exceed fixed layout limits. HTML source is capped at 120 KB; layout at 24 KB of text, 1,024 runs and 256 links.
 - Some accented characters are transliterated rather than rendered faithfully.
