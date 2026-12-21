@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.5dev4 — development candidate
+
+- Delay the initial WebNX window map until the first browser paint and request `GR_WM_PROPS_NOBACKGROUND` to prevent automatic client-background erases.
+- Coalesce exposure damage during startup while retaining transfer-time cancellation, the full repaint path for subsequent events, the Ctrl+W toggle, and the previously verified CGA/EGA GIF and scrollbar fixes.
+
 ## 0.7.5dev3 — development candidate
 
 - Wait for the Nano-X window frame before drawing the first page, and defer first-page painting until GIF decoding completes in both browsers.

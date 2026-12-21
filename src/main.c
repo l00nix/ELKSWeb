@@ -43,6 +43,9 @@ static unsigned download_pos;
 static int download_button;
 static volatile int stopping;
 static int opening_page, defer_page_paint;
+#ifdef ELKSWEB_NANOX
+static int startup_exposed;
+#endif
 extern int ew_fetch_truncated;
 #define NAV_Y (EW_BODY_HEIGHT+1)
 static int top(void) { return chrome ? NAV_Y+EW_CONTROL_HEIGHT+1 : 0; }
@@ -248,6 +251,9 @@ static void draw(void) {
   struct ew_run EW_FAR *r;
   struct ew_link *l;
   char temp[81];
+#ifdef ELKSWEB_NANOX
+  ew_nanox_show_window();
+#endif
   ew_cursor_hide();
   set_palette();
   f = pal[R_TEXT];
@@ -564,7 +570,10 @@ int ew_net_progress(const char *s) {
   if (k == EW_KEY_ESC || stopping)
     return 1;
 #ifdef ELKSWEB_NANOX
-  if (ew_platform_exposed()) dirty |= DRAW_FRAME;
+  if (ew_platform_exposed()) {
+    if (opening_page) startup_exposed = 1;
+    else dirty |= DRAW_FRAME;
+  }
 #endif
   if (defer_page_paint) return 0;
 #ifdef ELKSWEB_NANOX
@@ -1376,6 +1385,20 @@ static const char *default_page(int colour)
 #endif
   return NULL;
 }
+static int load_initial(const char *url) {
+  int result;
+  opening_page = 1;
+  result = load(url, NULL, 1);
+  opening_page = 0;
+#ifdef ELKSWEB_NANOX
+  /* Coalesce damage seen while loading into the first complete page paint. */
+  if (ew_platform_exposed()) startup_exposed = 1;
+  if (startup_exposed) dirty |= DRAW_FRAME;
+  startup_exposed = 0;
+#endif
+  return result;
+}
+
 int main(int argc, char **argv) {
   const char *url = NULL, *video_mode=NULL;
   int k, i;
@@ -1442,9 +1465,7 @@ int main(int argc, char **argv) {
 #ifndef ELKSWEB_NANOX
   draw();
 #endif
-  opening_page = 1;
-  load(url, NULL, 1);
-  opening_page = 0;
+  load_initial(url);
   while (!stopping) {
 #ifdef ELKSWEB_NANOX
     if (ew_nanox_apply_resize()) resized();

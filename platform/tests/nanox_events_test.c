@@ -12,7 +12,7 @@ static unsigned count, next, polls;
 static GR_WINDOW_ID active, previous;
 static GR_WM_PROPS props;
 static int last_width, last_height, deny_create;
-static int ega, queried, frame_ready, bitmap_count;
+static int ega, queried, frame_ready, bitmap_count, map_calls, gc_ready;
 static unsigned char bitmap_pixels[16];
 
 int GrOpen(void) { return 0; }
@@ -26,7 +26,7 @@ void GrGetScreenInfo(GR_SCREEN_INFO *info)
     info->pixtype = MWPF_PALETTE;
 }
 GR_GC_ID GrNewGC(void) { return 1; }
-void GrSetGCUseBackground(GR_GC_ID gc, GR_BOOL use) { (void)gc; (void)use; }
+void GrSetGCUseBackground(GR_GC_ID gc, GR_BOOL use) { (void)gc; assert(!use); gc_ready = 1; }
 GR_WINDOW_ID GrNewWindowEx(GR_WM_PROPS flags, const char *title, GR_WINDOW_ID parent,
                           GR_COORD x, GR_COORD y, GR_SIZE w, GR_SIZE h, GR_COLOR bg)
 {
@@ -37,7 +37,10 @@ GR_WINDOW_ID GrNewWindowEx(GR_WM_PROPS flags, const char *title, GR_WINDOW_ID pa
     return ++active;
 }
 void GrDestroyWindow(GR_WINDOW_ID w) { assert(w == previous); }
-void GrMapWindow(GR_WINDOW_ID w) { assert(w == active); }
+void GrMapWindow(GR_WINDOW_ID w) {
+    assert(w == active && gc_ready && (props & GR_WM_PROPS_NOBACKGROUND));
+    ++map_calls;
+}
 void GrGetWindowInfo(GR_WINDOW_ID w, GR_WINDOW_INFO *info)
 {
     memset(info, 0, sizeof(*info));
@@ -193,7 +196,10 @@ int main(void)
 
     /* A realized child inside an unrealized frame must keep waiting. */
     assert(ew_platform_init(NULL) == 0);
-    assert(queried == 3 && frame_ready == 2);
+    assert(map_calls == 0 && queried == 0 && gc_ready);
+    ew_nanox_show_window();
+    ew_nanox_show_window();
+    assert(map_calls == 1 && queried == 3 && frame_ready == 2);
     assert((props & GR_WM_PROPS_CLOSEBOX) &&
            ew_screen_width == 480 && ew_screen_height == 360);
     event = push(GR_EVENT_TYPE_KEY_DOWN);
@@ -210,8 +216,12 @@ int main(void)
     event->keystroke.ch = 0x8d;
     assert(ew_getkey() == EW_KEY_WINDOW_MODE);
     assert(ew_nanox_toggle_window());
+    ew_nanox_show_window();
+    assert(map_calls == 2);
     assert((props & GR_WM_PROPS_NODECORATE) && ew_screen_width == 640);
     assert(ew_nanox_toggle_window());
+    ew_nanox_show_window();
+    assert(map_calls == 3);
     assert((props & GR_WM_PROPS_CLOSEBOX) && ew_screen_width == 480);
     event = push(GR_EVENT_TYPE_UPDATE);
     event->update.wid = active;
@@ -225,7 +235,10 @@ int main(void)
     assert(!ew_nanox_toggle_window() && ew_screen_width == 320);
     deny_create = 0;
     assert(ew_nanox_toggle_window() && ew_screen_width == 640);
+    ew_nanox_show_window();
     assert(ew_nanox_toggle_window() && ew_screen_width == 320);
+    ew_nanox_show_window();
+    assert(map_calls == 5);
     event = push(GR_EVENT_TYPE_CLOSE_REQ);
     event->general.wid = previous;
     assert(ew_getkey() == EW_KEY_NONE && !ew_platform_closed());
@@ -244,6 +257,7 @@ int main(void)
     assert(ew_platform_closed());
     ega = 1;
     assert(ew_platform_init(NULL) == 0);
+    ew_nanox_show_window();
     {
         /* At an odd x the first source pixel is in the low nibble. */
         static const unsigned char row[] = {0xf0, 0x10, 0x10, 0x10, 0x10};

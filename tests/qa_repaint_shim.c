@@ -126,8 +126,8 @@ unsigned qa_repaint_difference(int x0,int y0,int x1,int y1) {
 }
 int qa_repaint_load(const char *url) {int r=load(url,NULL,1);if(dirty)draw();return r;}
 int qa_repaint_initial_load(const char *url) {
-  int result;
-  opening_page=1;result=qa_repaint_load(url);opening_page=0;
+  int result=load_initial(url);
+  if(dirty)draw();
   return result;
 }
 void qa_repaint_bad_address(const char *url) {
@@ -246,6 +246,7 @@ const char *qa_current_url(void) {return current;}
 /* Exercise the same renderer under the Nano-X compile-time paths. Real client
  * event/text transport is tested separately with the native Nano-X build. */
 #ifdef ELKSWEB_NANOX
+void ew_nanox_show_window(void) {}
 int ew_nanox_apply_resize(void) {return 0;}
 int ew_nanox_toggle_window(void) {
   ew_screen_width = ew_screen_width == 640 ? 320 : 640;
@@ -273,7 +274,20 @@ void ew_nanox_glyph(int x, int y, const unsigned char *glyph, int advance,
 void ew_nanox_text_begin(void) {}
 void ew_nanox_text_end(void) {}
 int ew_nanox_progress_key(void) { return 0; }
-int ew_platform_exposed(void) { return 0; }
+static int mock_exposures;
+void qa_startup_exposures(int count) { mock_exposures = count; }
+int qa_startup_load(const char *url) {
+    int result;
+    dirty = DRAW_ALL;
+    result = load_initial(url);
+    if (dirty) draw();
+    return result;
+}
+int ew_platform_exposed(void) {
+    if (!mock_exposures) return 0;
+    --mock_exposures;
+    return 1;
+}
 int ew_platform_closed(void) { return 0; }
 #endif
 void qa_field_key(int code) {

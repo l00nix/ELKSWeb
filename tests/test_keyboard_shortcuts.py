@@ -140,6 +140,23 @@ class NanoXShortcuts(Shortcuts, unittest.TestCase):
         self.ctrl('w')
         self.assertEqual(self.lib.qa_window_width(), 640)
 
+    def test_startup_coalesces_early_exposures(self):
+        page = b'<title>Startup</title><p>First complete page</p>'
+        response = (b'HTTP/1.0 200 OK\r\nContent-Length: ' +
+                    str(len(page)).encode() + b'\r\n\r\n' + page)
+        for count, clears in ((0, 1), (3, 2)):
+            self.prepare(html=b'')
+            self.lib.qa_startup_load.argtypes = [C.c_char_p]
+            self.lib.qa_startup_exposures(count)
+            server = OneHTTP(response)
+            try:
+                self.assertEqual(self.lib.qa_startup_load(server.url.encode()), 1)
+                self.assertEqual(self.lib.qa_repaint_clears(), clears)
+                self.assertEqual(self.lib.qa_repaint_full_equivalence(), 0)
+            finally:
+                server.close()
+                self.lib.qa_startup_exposures(0)
+
     def test_monochrome_scrollbar_follows_window_width(self):
         self.prepare()
         for width, bar in ((480, 16), (320, 8), (640, 16)):

@@ -15,7 +15,7 @@
 int ew_screen_width, ew_screen_height, ew_pixel_aspect = 1, ew_color;
 static GR_WINDOW_ID window;
 static int desktop_w, desktop_h, window_w, window_h;
-static int resize_w, resize_h, windowed;
+static int resize_w, resize_h, windowed, mapped, wait_for_frame;
 #define MIN_WINDOW_W 240
 #define MIN_WINDOW_H 120
 static GR_GC_ID gc;
@@ -71,26 +71,14 @@ static void dimensions(int w, int h)
     ew_clip(w, 0, h);
 }
 
-static int set_window(int decorated)
+/* Map only when the application is about to paint. The server must not
+ * erase the client area: the browser paints its complete background itself. */
+void ew_nanox_show_window(void)
 {
-    int w = decorated ? window_w : desktop_w;
-    int h = decorated ? window_h : desktop_h;
-    GR_WM_PROPS props = decorated ?
-        GR_WM_PROPS_APPFRAME | GR_WM_PROPS_CAPTION | GR_WM_PROPS_CLOSEBOX |
-        GR_WM_PROPS_NOAUTOMOVE | GR_WM_PROPS_NOAUTORESIZE : GR_WM_PROPS_NODECORATE;
-    GR_WINDOW_ID old = window;
-    GR_WINDOW_ID next = GrNewWindowEx(props, EW_APP_NAME, GR_ROOT_WINDOW_ID,
-                                      decorated ? 8 : 0, decorated ? 24 : 0,
-                                      w, h, GR_RGB(0,0,0));
-    if (!next) return 0;
-    window = next;
-    windowed = decorated;
-    resize_w = resize_h = 0;
-    pending_mouse = 0;
-    dimensions(w, h);
-    if (old) GrDestroyWindow(old);
+    if (mapped) return;
     GrMapWindow(window);
-    if (decorated && !old) {
+    mapped = 1;
+    if (wait_for_frame) {
         GR_WINDOW_INFO info;
         GR_EVENT event;
         int attempt;
@@ -98,8 +86,7 @@ static int set_window(int decorated)
          * for the frame to be realized before subscribing to exposures.
          * Servers without a window manager still get a bounded fallback. */
         for (attempt = 0; attempt < 10; ++attempt) {
-            /* The built-in manager handles map and exposure events as
-             * the client polls. Window-info queries alone don't drive it. */
+            /* Polling drives the built-in manager's map processing. */
             GrCheckNextEvent(&event);
             GrGetWindowInfo(window, &info);
             if (info.realized && info.parent && info.parent != GR_ROOT_WINDOW_ID) {
@@ -115,14 +102,40 @@ static int set_window(int decorated)
     GrSelectEvents(window, GR_EVENT_MASK_EXPOSURE | GR_EVENT_MASK_KEY_DOWN |
                    GR_EVENT_MASK_MOUSE_POSITION | GR_EVENT_MASK_BUTTON_DOWN |
                    GR_EVENT_MASK_BUTTON_UP | GR_EVENT_MASK_CLOSE_REQ |
-                   (decorated ? GR_EVENT_MASK_UPDATE : 0));
+                   (windowed ? GR_EVENT_MASK_UPDATE : 0));
     GrSetFocus(window);
+    lifecycle_log("window ready", -1);
+}
+
+static int set_window(int decorated)
+{
+    int w = decorated ? window_w : desktop_w;
+    int h = decorated ? window_h : desktop_h;
+    GR_WM_PROPS props = decorated ?
+        GR_WM_PROPS_APPFRAME | GR_WM_PROPS_CAPTION | GR_WM_PROPS_CLOSEBOX |
+        GR_WM_PROPS_NOAUTOMOVE | GR_WM_PROPS_NOAUTORESIZE : GR_WM_PROPS_NODECORATE;
+    GR_WINDOW_ID old = window;
+    GR_WINDOW_ID next = GrNewWindowEx(props | GR_WM_PROPS_NOBACKGROUND,
+                                      EW_APP_NAME, GR_ROOT_WINDOW_ID,
+                                      decorated ? 8 : 0, decorated ? 24 : 0,
+                                      w, h, GR_RGB(0,0,0));
+    if (!next) return 0;
+    window = next;
+    windowed = decorated;
+    mapped = 0;
+    wait_for_frame = decorated && !old;
+    resize_w = resize_h = 0;
+    pending_mouse = 0;
+    dimensions(w, h);
+    if (old) GrDestroyWindow(old);
     return 1;
 }
 
 int ew_nanox_toggle_window(void)
 {
-    return set_window(!windowed);
+    if (!set_window(!windowed)) return 0;
+    ew_nanox_show_window();
+    return 1;
 }
 
 int ew_nanox_apply_resize(void)
@@ -177,7 +190,6 @@ int ew_platform_init(const char *mode)
     GrSetGCUseBackground(gc, GR_FALSE);
     ega_bitmap_rows = info.cols == 640 && info.rows == 350 &&
                       info.ncolors == 16 && info.pixtype == MWPF_PALETTE;
-    lifecycle_log("window ready", -1);
     return 0;
 }
 
