@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.5dev3 — development candidate
+
+- Wait for the Nano-X window frame before drawing the first page, and defer first-page painting until GIF decoding completes in both browsers.
+- Accelerate complex EGA colour GIF rows with Nano-X bitmap drawing and correct monochrome scrollbars at window widths below 640 pixels.
+- PPC EGA/CGA test builds confirmed GIF rendering and window startup. Native CGA launch-to-page measurements improved by 3.0% for the welcome page and 6.4% for FrogFind.
+- Retain the existing HP/PPC input and graphics fixes, shared assets, windowed default, fullscreen toggle and networking-only helper. Stable 0.7 stays in general.
+
 ## 0.7.5dev — development candidate (2026-11-29)
 
 - Add `webnet`, a small networking-only launcher using `/etc/net.cfg`, without starting FTP/Telnet or invoking network hooks. Preserve configured Ethernet, SLIP/CSLIP, MTU and address arguments; propagate ktcp failures.

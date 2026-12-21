@@ -5,13 +5,13 @@
   <img src="artwork/elksweb-wordmark-yellow-globe.png" alt="ELKSWeb logo" width="640">
 </p>
 
-# ELKSWeb 0.7.5dev2
+# ELKSWeb 0.7.5dev3
 
 An experimental graphical web browser for [ELKS Linux](https://github.com/ghaerr/elks), written in C with the native ELKS IA16 toolchain and targeting 8088-compatible machines.
 
 Inspired by [the ELKS graphical-browser discussion (#2185)](https://github.com/ghaerr/elks/discussions/2185) and [MicroWeb](https://github.com/jhhoward/MicroWeb). ELKSWeb is an original implementation.
 
-**New in 0.7.5dev2:** WebNX can start in a smaller Nano-X window and toggle fullscreen with Ctrl+W. This candidate also carries the networking-only `webnet` helper and offline memory guide from 0.7.5dev. [Candidate notes](docs/RELEASE-0.7.5dev.md) · [Memory measurements](docs/LOW-MEMORY.md). Use `ept update` then `ept install -n elksweb` from the [8088retro nightly catalogue](http://ept.8088retro.com/). General remains at 0.7.
+**New in 0.7.5dev3:** Both browsers paint the first page after its GIFs are decoded. WebNX waits for the Nano-X frame, accelerates EGA colour GIF rows and fixes the scrollbar in monochrome windows. Ctrl+W switches between windowed and fullscreen mode. [Candidate notes](docs/RELEASE-0.7.5dev.md) · [Memory measurements](docs/LOW-MEMORY.md). Use `ept update` then `ept install -n elksweb` from the [8088retro nightly catalogue](http://ept.8088retro.com/). General remains at 0.7.
 
 This is a development candidate; `ept install elksweb` still selects the published stable release. See the candidate's accompanying validation record and installation notes. [0.7](https://github.com/l00nix/ELKSWeb/releases/tag/v0.7) and [0.5](https://github.com/l00nix/ELKSWeb/releases/tag/v0.5) remain available for comparison. WebNX scrolling repaints cached content; the corrupting PPC screen-copy experiment remains excluded.
 
