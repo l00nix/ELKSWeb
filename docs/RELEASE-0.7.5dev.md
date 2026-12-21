@@ -1,6 +1,6 @@
 # ELKSWeb and WebNX 0.7.5dev2
 
-This second 0.7.5dev build includes [Astrobleem's window-mode contribution](https://github.com/l00nix/ELKSWeb/pull/23). Start with `webnx -window` under a Nano-X window manager such as NXDSKTOP. Ctrl+W switches between windowed and fullscreen mode. Alt+Enter is optional when the keyboard driver supports it. Shift+Tab still selects the previous link and Ctrl+F still goes forward. The window manager supplies its decorations and close button.
+This second 0.7.5dev build includes [Astrobleem's window-mode contribution](https://github.com/l00nix/ELKSWeb/pull/23). WebNX on `main` starts windowed. Earlier builds use `webnx -window`, which remains accepted by existing launchers. Ctrl+W switches between windowed and fullscreen mode. Alt+Enter is optional when the keyboard driver supports it. Shift+Tab still selects the previous link and Ctrl+F still goes forward. A Nano-X window manager such as NXDSKTOP supplies the title bar and close button.
 
 This build retains the `webnet` helper and offline low-memory guide. PPC and HP physical checks for the window-mode candidate are pending.
 
