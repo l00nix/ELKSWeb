@@ -6,6 +6,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 #include <nano-X.h>
 #include "elks_platform.h"
 #include "../font/font.h"
@@ -18,6 +19,7 @@ static int resize_w, resize_h, windowed, start_windowed;
 #define MIN_WINDOW_W 240
 #define MIN_WINDOW_H 120
 static GR_GC_ID gc;
+static int ega_bitmap_rows;
 static int clip_right, clip_top, clip_bottom, color = -1;
 static int exposed, closed, pending_mouse;
 static const char *error;
@@ -90,6 +92,28 @@ static int set_window(int decorated)
     dimensions(w, h);
     if (old) GrDestroyWindow(old);
     GrMapWindow(window);
+    if (decorated && !old) {
+        GR_WINDOW_INFO info;
+        GR_EVENT event;
+        int attempt;
+        /* The child can be reparented before the frame is visible. Wait
+         * for the frame to be realized before subscribing to exposures.
+         * Servers without a window manager still get a bounded fallback. */
+        for (attempt = 0; attempt < 10; ++attempt) {
+            /* The built-in manager handles map and exposure events as
+             * the client polls. Window-info queries alone don't drive it. */
+            GrCheckNextEvent(&event);
+            GrGetWindowInfo(window, &info);
+            if (info.realized && info.parent && info.parent != GR_ROOT_WINDOW_ID) {
+                GrGetWindowInfo(info.parent, &info);
+                if (info.realized) {
+                    GrCheckNextEvent(&event);
+                    break;
+                }
+            }
+            usleep(55000);
+        }
+    }
     GrSelectEvents(window, GR_EVENT_MASK_EXPOSURE | GR_EVENT_MASK_KEY_DOWN |
                    GR_EVENT_MASK_MOUSE_POSITION | GR_EVENT_MASK_BUTTON_DOWN |
                    GR_EVENT_MASK_BUTTON_UP | GR_EVENT_MASK_CLOSE_REQ |
@@ -153,6 +177,8 @@ int ew_platform_init(const char *mode)
         return -1;
     }
     GrSetGCUseBackground(gc, GR_FALSE);
+    ega_bitmap_rows = info.cols == 640 && info.rows == 350 &&
+                      info.ncolors == 16 && info.pixtype == MWPF_PALETTE;
     lifecycle_log("window ready", -1);
     return 0;
 }
@@ -357,6 +383,44 @@ void ew_row1(int x, int y, const unsigned char *line, const unsigned char *mask,
     }
 }
 
+static int bitmap_color_row(int x, int y, const unsigned char *line,
+                            const unsigned char *mask, int width)
+{
+    /* Keep scratch space bounded. A colour bitmap replaces all the short
+     * strokes of that colour while preserving transparent source pixels. */
+    GR_BITMAP bits[16][20];
+    unsigned used = 0;
+    int words = (width + 15) / 16;
+    int runs = 0, colors = 0, last = -1, i;
+    unsigned phase = x & 1;
+    if (width > 320) return 0;
+    for (i = 0; i < width; ++i) {
+        unsigned n = phase + i;
+        int ink = (!mask || (mask[i>>3] & (0x80U >> (i&7))))
+                  ? (line[n>>1] >> ((n&1) ? 0 : 4)) & 15 : -1;
+        if (ink >= 0) {
+            unsigned flag = 1U << ink;
+            if (!(used & flag)) {
+                memset(bits[ink], 0, words * sizeof(GR_BITMAP));
+                used |= flag;
+                ++colors;
+            }
+            if (ink != last) ++runs;
+            bits[ink][i>>4] |= 0x8000U >> (i&15);
+        }
+        last = ink;
+    }
+    /* Solid runs are cheaper as lines, especially for flat logos. */
+    if (runs <= 2 * colors) return 0;
+    for (i = 0; i < 16; ++i) {
+        if (used & (1U << i)) {
+            foreground(i);
+            GrBitmap(window, gc, x, y, width, 1, bits[i]);
+        }
+    }
+    return 1;
+}
+
 void ew_row4(int x, int y, const unsigned char *line, const unsigned char *mask,
              int width)
 {
@@ -364,6 +428,7 @@ void ew_row4(int x, int y, const unsigned char *line, const unsigned char *mask,
     unsigned phase = x & 1;
     if (width <= 0 || x < 0 || x >= clip_right || y < clip_top || y >= clip_bottom) return;
     if (width > clip_right-x) width = clip_right-x;
+    if (ega_bitmap_rows && bitmap_color_row(x, y, line, mask, width)) return;
     for (i=0; i<width; ++i) {
         unsigned n = phase+i;
         /* Packed pixels are phased to x; opacity starts at bit zero. */

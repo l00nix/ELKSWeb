@@ -12,6 +12,8 @@ static unsigned count, next, polls;
 static GR_WINDOW_ID active, previous;
 static GR_WM_PROPS props;
 static int last_width, last_height, deny_create;
+static int ega, queried, frame_ready, bitmap_count;
+static unsigned char bitmap_pixels[16];
 
 int GrOpen(void) { return 0; }
 void GrClose(void) {}
@@ -19,8 +21,9 @@ void GrGetScreenInfo(GR_SCREEN_INFO *info)
 {
     memset(info, 0, sizeof(*info));
     info->cols = 640;
-    info->rows = 480;
+    info->rows = ega ? 350 : 480;
     info->ncolors = 16;
+    info->pixtype = MWPF_PALETTE;
 }
 GR_GC_ID GrNewGC(void) { return 1; }
 void GrSetGCUseBackground(GR_GC_ID gc, GR_BOOL use) { (void)gc; (void)use; }
@@ -35,12 +38,42 @@ GR_WINDOW_ID GrNewWindowEx(GR_WM_PROPS flags, const char *title, GR_WINDOW_ID pa
 }
 void GrDestroyWindow(GR_WINDOW_ID w) { assert(w == previous); }
 void GrMapWindow(GR_WINDOW_ID w) { assert(w == active); }
+void GrGetWindowInfo(GR_WINDOW_ID w, GR_WINDOW_INFO *info)
+{
+    memset(info, 0, sizeof(*info));
+    if (w == 42) {
+        info->realized = ++frame_ready == 2;
+        return;
+    }
+    assert(w == active);
+    info->parent = ++queried == 1 ? GR_ROOT_WINDOW_ID : 42;
+    info->realized = 1;
+}
+static GR_COLOR ink;
+void GrSetGCForeground(GR_GC_ID gc, GR_COLOR color)
+{ (void)gc; ink = color; }
+void GrFillRect(GR_DRAW_ID w, GR_GC_ID gc, GR_COORD x, GR_COORD y,
+                GR_SIZE width, GR_SIZE height)
+{ (void)w; (void)gc; (void)x; (void)y; (void)width; (void)height; }
+void GrBitmap(GR_DRAW_ID w, GR_GC_ID gc, GR_COORD x, GR_COORD y,
+              GR_SIZE width, GR_SIZE height, GR_BITMAP *bits)
+{
+    int i;
+    (void)gc;
+    assert(w == active && y == 10 && height == 1);
+    assert(x >= 0 && x + width <= (int)sizeof(bitmap_pixels));
+    for (i = 0; i < width; ++i)
+        if (bits[i>>4] & (0x8000U >> (i&15)))
+            bitmap_pixels[x+i] = ink == GR_RGB(0,0,0) ? 0 : 7;
+    ++bitmap_count;
+}
 void GrSetFocus(GR_WINDOW_ID w) { assert(w == active); }
 void GrSelectEvents(GR_WINDOW_ID w, GR_EVENT_MASK mask)
 {
     assert(w == active);
     assert(mask & GR_EVENT_MASK_CLOSE_REQ);
     assert(!!(mask & GR_EVENT_MASK_UPDATE) == !(props & GR_WM_PROPS_NODECORATE));
+    if (queried) assert(frame_ready == 2);
 }
 void GrResizeWindow(GR_WINDOW_ID w, GR_SIZE width, GR_SIZE height)
 {
@@ -158,7 +191,11 @@ int main(void)
     assert(mouse.buttons == EW_MOUSE_LEFT && !mouse.pressed && !mouse.released);
     queue_reset();
 
+    /* A realized child inside an unrealized frame must keep waiting. */
+    ew_nanox_start_windowed();
     assert(ew_platform_init(NULL) == 0);
+    assert(queried == 3 && frame_ready == 2 && ew_screen_width == 480);
+    assert(ew_nanox_toggle_window());
     assert(ew_screen_width == 640 && ew_screen_height == 480);
     event = push(GR_EVENT_TYPE_KEY_DOWN);
     event->keystroke.wid = active;
@@ -204,6 +241,19 @@ int main(void)
     assert(!ew_mouse_read(&mouse));
     assert(ew_getkey() == EW_KEY_NONE);
     assert(ew_platform_closed());
+    ega = 1;
+    assert(ew_platform_init(NULL) == 0);
+    {
+        /* At an odd x the first source pixel is in the low nibble. */
+        static const unsigned char row[] = {0xf0, 0x10, 0x10, 0x10, 0x10};
+        static const unsigned char mask[] = {0xbf};
+        memset(bitmap_pixels, 0xff, sizeof(bitmap_pixels));
+        ew_row4(1, 10, row, mask, 8);
+        assert(bitmap_count == 2);
+        assert(bitmap_pixels[1] == 0 && bitmap_pixels[2] == 0xff);
+        for (i = 2; i < 8; ++i)
+            assert(bitmap_pixels[1+i] == (i & 1 ? 7 : 0));
+    }
     puts("Nano-X event tests passed");
     return 0;
 }

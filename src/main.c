@@ -42,6 +42,7 @@ static char download_name[128];
 static unsigned download_pos;
 static int download_button;
 static volatile int stopping;
+static int opening_page, defer_page_paint;
 extern int ew_fetch_truncated;
 #define NAV_Y (EW_BODY_HEIGHT+1)
 static int top(void) { return chrome ? NAV_Y+EW_CONTROL_HEIGHT+1 : 0; }
@@ -403,19 +404,20 @@ static void draw(void) {
         ew_hline(PW + 3, y + h / 2, EW_BAR_WIDTH - 5, pal[R_BAR]);
       }
     } else if (dirty & (DRAW_PAGE | DRAW_SCROLL)) {
-      ew_fillrect(625, t + 1, 14, bot - t - 2, b);
-      if (dirty & DRAW_FRAME) ew_rect(624, t, 16, bot - t, f);
+      int bar = EW_BAR_WIDTH, grip = bar / 4;
+      ew_fillrect(PW + 1, t + 1, bar - 2, bot - t - 2, b);
+      if (dirty & DRAW_FRAME) ew_rect(PW, t, bar, bot - t, f);
       if (!download_edit && ew_doc.height > bot - t) {
         int h, center;
         thumb(&y, &h);
-        ew_hline(627, y, 10, f);
-        ew_hline(627, y + h - 1, 10, f);
-        ew_vline(626, y + 1, h - 2, f);
-        ew_vline(637, y + 1, h - 2, f);
+        ew_hline(PW + 3, y, bar - 6, f);
+        ew_hline(PW + 3, y + h - 1, bar - 6, f);
+        ew_vline(PW + 2, y + 1, h - 2, f);
+        ew_vline(SW - 3, y + 1, h - 2, f);
         center = y + h / 2;
-        ew_hline(628, center - 2, 8, f);
-        ew_hline(628, center, 8, f);
-        ew_hline(628, center + 2, 8, f);
+        ew_hline(PW + grip, center - 2, bar - 2 * grip, f);
+        ew_hline(PW + grip, center, bar - 2 * grip, f);
+        ew_hline(PW + grip, center + 2, bar - 2 * grip, f);
       }
     }
   }
@@ -562,10 +564,11 @@ int ew_net_progress(const char *s) {
   if (k == EW_KEY_ESC || stopping)
     return 1;
 #ifdef ELKSWEB_NANOX
-  if (ew_platform_exposed()) {
-    dirty |= DRAW_FRAME;
-    draw();
-  }
+  if (ew_platform_exposed()) dirty |= DRAW_FRAME;
+#endif
+  if (defer_page_paint) return 0;
+#ifdef ELKSWEB_NANOX
+  if (dirty & DRAW_FRAME) draw();
 #endif
   if (strcmp(status, s)) {
     message(s);
@@ -669,8 +672,12 @@ static int load(const char *url, const char *post, int add_history) {
       for (image_run = 0; image_run < ew_doc.run_count; ++image_run)
         if (ew_doc.runs[image_run].kind == EW_RUN_IMAGE) break;
       if (image_run < ew_doc.run_count) {
-        draw();
+        /* Paint the first document after its images have been decoded.
+         * Transfer polling still handles Escape, close and exposure. */
+        defer_page_paint = opening_page;
+        if (!defer_page_paint) draw();
         ew_images_load();
+        defer_page_paint = 0;
         if (ew_image_reflow && ew_images_resized()) {
           ew_parse_source(current);
           dirty |= DRAW_PAGE | DRAW_TITLE;
@@ -1435,7 +1442,9 @@ int main(int argc, char **argv) {
 #ifndef ELKSWEB_NANOX
   draw();
 #endif
+  opening_page = 1;
   load(url, NULL, 1);
+  opening_page = 0;
   while (!stopping) {
 #ifdef ELKSWEB_NANOX
     if (ew_nanox_apply_resize()) resized();

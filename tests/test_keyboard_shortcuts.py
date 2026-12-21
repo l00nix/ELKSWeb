@@ -140,6 +140,19 @@ class NanoXShortcuts(Shortcuts, unittest.TestCase):
         self.ctrl('w')
         self.assertEqual(self.lib.qa_window_width(), 640)
 
+    def test_monochrome_scrollbar_follows_window_width(self):
+        self.prepare()
+        for width, bar in ((480, 16), (320, 8), (640, 16)):
+            self.lib.qa_window_resize(width)
+            top = self.lib.qa_scroll_top()
+            if not top:
+                top = 32
+            # The outer border uses foreground, the trough below the thumb background.
+            self.assertNotEqual(self.lib.qa_window_pixel(width - bar, top + 20),
+                                self.lib.qa_window_pixel(width - bar + 1, top + 20))
+            self.lib.qa_repaint_key(1)
+            self.assertGreater(self.lib.qa_scroll_position(), 0)
+
     def test_toggle_reflows_cached_document_without_adding_history(self):
         with tempfile.TemporaryDirectory() as d:
             f = Path(d) / 'page.htm'

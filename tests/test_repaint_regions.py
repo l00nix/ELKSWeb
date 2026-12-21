@@ -271,6 +271,23 @@ class RepaintRegions(unittest.TestCase):
                     self.assertGreater(self.count(0,32,624,height-12),0)
                     self.assertEqual(self.lib.qa_repaint_full_equivalence(),0)
 
+    def test_initial_page_with_gif_skips_placeholder_paint(self):
+        image = ROOT / 'tests/fixtures/frogfind/frog.gif'
+        with tempfile.TemporaryDirectory() as tmp:
+            page = pathlib.Path(tmp) / 'page.htm'
+            page.write_text(f'<h1>First page</h1><img src="file:{image}">')
+            url = os.fsencode('file:' + str(page))
+            self.lib.qa_repaint_initial_load.argtypes = [C.c_char_p]
+            for height in (200, 350):
+                self.prepare(height, b'')
+                self.assertEqual(self.lib.qa_repaint_load(url), 1)
+                ordinary = self.count(0, 32, 624, height-12)
+                self.prepare(height, b'')
+                self.assertEqual(self.lib.qa_repaint_initial_load(url), 1)
+                self.assertEqual(self.lib.qa_scroll_loaded_images(), 1)
+                self.assertLess(self.count(0, 32, 624, height-12), ordinary)
+                self.assertEqual(self.lib.qa_repaint_full_equivalence(), 0)
+
     def test_image_updates_clip_at_viewport_edges(self):
         image=os.fsencode('file:'+str(ROOT/'tests/fixtures/frogfind/frog.gif'))
         for height in (200,350,480):

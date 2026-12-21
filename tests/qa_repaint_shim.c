@@ -125,6 +125,11 @@ unsigned qa_repaint_difference(int x0,int y0,int x1,int y1) {
   return n;
 }
 int qa_repaint_load(const char *url) {int r=load(url,NULL,1);if(dirty)draw();return r;}
+int qa_repaint_initial_load(const char *url) {
+  int result;
+  opening_page=1;result=qa_repaint_load(url);opening_page=0;
+  return result;
+}
 void qa_repaint_bad_address(const char *url) {
   key(EW_KEY_F6);strncpy(address,url,sizeof(address)-1);draw();
   qa_repaint_writes_reset();key(EW_KEY_ENTER);if(dirty)draw();
@@ -248,6 +253,8 @@ int ew_nanox_toggle_window(void) {
   return 1;
 }
 int qa_window_width(void) {return ew_screen_width;}
+void qa_window_resize(int width) {ew_screen_width=width;resized();if(dirty)draw();}
+int qa_window_pixel(int x,int y) {return pixels[y][x];}
 int qa_window_height(void) {return ew_doc.height;}
 void qa_window_toggle(void) {qa_shortcut(EW_KEY_WINDOW_MODE);}
 void ew_nanox_glyph(int x, int y, const unsigned char *glyph, int advance,
