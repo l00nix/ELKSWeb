@@ -1152,19 +1152,10 @@ static void size_close(unsigned tag) {
     }
   }
 }
-static void parse_document(const char *base, int plain_mode) {
-  uint32_t p = 0;
-  static char tag[EW_URL + 128], name[24], value[EW_URL], buf[128], skip[16];
-  unsigned n, bn = 0;
-  int space = 0, closing, title = 0, bold_depth = 0, underline_depth = 0;
-  int tag_overflow;
-  unsigned italic_depth = 0, mono_depth = 0, pre_depth = 0;
-  char quote = 0;
-  struct ew_run EW_FAR *r;
-  struct ew_link *l;
+static int begin_document(const char *base, int plain_mode) {
   ew_image_reflow = 0;
   if (ew_document_reset())
-    return;
+    return 0;
   field_count = 0;
   anchor_count = 0;
   merge_start = 0;
@@ -1186,9 +1177,22 @@ static void parse_document(const char *base, int plain_mode) {
   inpre = plain_mode;
   pre_column = 0;
   parse_full = 0;
-  skip[0] = 0;
   base_url = base;
   strcpy(ew_doc.title, EW_APP_NAME);
+  return 1;
+}
+static void parse_document(const char *base, int plain_mode) {
+  uint32_t p = 0;
+  static char tag[EW_URL + 128], name[24], value[EW_URL], buf[128], skip[16];
+  unsigned n, bn = 0;
+  int space = 0, closing, title = 0, bold_depth = 0, underline_depth = 0;
+  int tag_overflow;
+  unsigned italic_depth = 0, mono_depth = 0, pre_depth = 0;
+  char quote = 0;
+  struct ew_run EW_FAR *r;
+  struct ew_link *l;
+  if (!begin_document(base, plain_mode)) return;
+  skip[0] = 0;
   while (source_byte(p) && !parse_full) {
     if (!plain_mode && source_byte(p) == '<') {
       if (bn) {
@@ -1845,6 +1849,151 @@ void ew_parse_text_source(const char *base) {
   parse_length = ew_source_length;
   parse_document(base, 1);
 }
+/* Bounded Markdown subset built on the existing browser source and runs.
+ * No HTML conversion buffer; angle brackets and ampersands are text. */
+static int md_space(unsigned c) { return c==' ' || c=='\t' || c=='\r'; }
+static void md_text(uint32_t p,uint32_t end,int *space,int literal) {
+  char buf[64];
+  unsigned n=0,c;
+  while (p<end && !parse_full) {
+    unsigned long v; const char *extra;
+    c=source_byte(p);
+    if (md_space(c)) {
+      word(buf,n,*space); n=0;
+      if (literal) {
+        unsigned count=c=='\t' ? 8-pre_column : 1;
+        while (count-- && !parse_full) word(" ",1,0);
+        *space=0;
+      } else *space=1;
+      p++;
+      continue;
+    }
+    if (n>=sizeof(buf)-4) { word(buf,n,*space); n=0; *space=0; }
+    v=utf8_character(&p);
+    extra=text_expansion(v);
+    if (extra) while (*extra) buf[n++]=*extra++;
+    else if (v<0x300 || v>0x36f) buf[n++]=(char)text_character(v);
+  }
+  if (n) {word(buf,n,*space);*space=0;}
+}
+/* Keep inline lookahead and temporary URL storage small on ELKS. */
+#define EW_MD_INLINE 256
+static uint32_t md_find(uint32_t p,uint32_t end,unsigned c) {
+  uint32_t limit=p+EW_MD_INLINE;
+  if (end>limit) end=limit;
+  while (p<end && source_byte(p)!=c) p++;
+  return p<end ? p : 0;
+}
+static void md_inline(uint32_t p,uint32_t end,int *space) {
+  uint32_t start=p, q, t, after;
+  unsigned c, marks, extra, old;
+  while (p<end && !parse_full) {
+    c=source_byte(p); marks=1; extra=0; q=0;
+    if ((c=='*' || c=='_' || c=='\x60') && p+1<end) {
+      if (c!='\x60' && source_byte(p+1)==c) marks=2;
+      q=md_find(p+marks,end,c);
+      if (!q || q==p+marks ||
+          (marks==2 && (q+1>=end || source_byte(q+1)!=c))) q=0;
+      extra=c=='\x60' ? EW_MONO : marks==2 ? EW_BOLD : EW_ITALIC;
+    } else if (c=='[' && (p==start || source_byte(p-1)!='!')) {
+      q=md_find(p+1,end,']');
+      if (q>p+1 && q+1<end && source_byte(q+1)=='(' &&
+          (after=md_find(q+2,end,')'))!=0 && after>q+2 && after-q-2<EW_MD_INLINE) {
+        char url[EW_MD_INLINE]; unsigned j=0;
+        for(t=q+2;t<after && !md_space(source_byte(t));t++)
+          url[j++]=(char)source_byte(t);
+        if (t==after) {
+          url[j]=0;
+          md_text(start,p,space,0);
+          old=style;linkid=add_link(0,url);
+          if (linkid) style|=EW_UNDERLINE;
+          md_text(p+1,q,space,0);
+          style=old;linkid=0;p=start=after+1;continue;
+        }
+      }
+      q=0;
+    }
+    if (q) {
+      md_text(start,p,space,0);
+      old=style;style|=extra;
+      md_text(p+marks,q,space,0);
+      style=old;p=start=q+marks;
+    } else p++;
+  }
+  md_text(start,end,space,0);
+}
+
+void ew_parse_markdown_source(const char *base) {
+  uint32_t p=0,q,end,mark;
+  int space=0,fence=0, block=0,next_block;
+  unsigned c, hashes;
+  parse_charset=ew_document_charset;
+  file_source=1;parse_source=ew_source;parse_tail=ew_source_tail;
+  parse_length=ew_source_length;
+  if (!begin_document(base,0)) return;
+  strcpy(ew_doc.title,"Markdown - " EW_APP_NAME);
+  if (source_byte(0)==0xef && source_byte(1)==0xbb && source_byte(2)==0xbf) p=3;
+  while (source_byte(p) && !parse_full) {
+    end=p;
+    while (source_byte(end) && source_byte(end)!='\n' && source_byte(end)!='\r') end++;
+    q=p;while(q<end && md_space(source_byte(q))) q++;
+    c=source_byte(q);
+    if (q+2<end && (c=='\x60' || c=='~') && source_byte(q+1)==c && source_byte(q+2)==c &&
+        (!fence || (unsigned)fence==c)) {
+      mark=q+3;
+      while(mark<end && source_byte(mark)==c) mark++;
+      while(mark<end && md_space(source_byte(mark))) mark++;
+      if (!fence || mark==end) {
+        if (fence) { style=0; inpre=0; newline(3); }
+        else { newline(3); style=EW_MONO|EW_SMALL; inpre=1; lineheight=EW_SMALL_HEIGHT; }
+        fence=fence ? 0 : c; space=0;block=0;goto advance;
+      }
+    }
+    if (fence) {
+      unsigned had_text=px>indent;
+      pre_column=0; space=0;md_text(p,end,&space,1);had_text|=px>indent;
+      newline(0);
+      if (!had_text && py<=16000-EW_SMALL_HEIGHT) py+=EW_SMALL_HEIGHT;
+      goto advance;
+    }
+    if (q==end) { if (block) newline(4); space=block=0;goto advance; }
+    next_block=1;
+    if (c=='#') {
+      mark=q;while(mark<end && source_byte(mark)=='#') mark++;
+      hashes=(unsigned)(mark-q);
+      if (hashes<=6 && mark<end && md_space(source_byte(mark))) {
+        newline(4);style=EW_BOLD|(hashes<=2 ? EW_LARGE : 0);
+        space=0;md_inline(mark+1,end,&space);style=0;newline(4);
+        block=0;space=0;goto advance;
+      }
+    }
+    if (c=='>') { next_block=2; q++; }
+    else if ((c=='-' || c=='+' || c=='*') && q+1<end && md_space(source_byte(q+1)))
+      next_block=3;
+    else if (c>='0' && c<='9') {
+      mark=q;
+      while(mark<end && mark-q<9 && isdigit(source_byte(mark))) mark++;
+      if (mark+1<end && source_byte(mark)=='.' && md_space(source_byte(mark+1)))
+        next_block=3;
+    }
+    if (next_block!=block) { newline(block ? 3 : 0); space=0; }
+    if (next_block==2) {indent=12; if(px<indent) px=indent;style=EW_ITALIC;}
+    md_inline(q,end,&space);
+    if (next_block!=1) {
+      newline(0);style=0;indent=px=0;space=0;
+    } else space=1;
+    block=next_block;
+advance:
+    p=end;
+    if (source_byte(p)=='\r') p++;
+    if (source_byte(p)=='\n') p++;
+  }
+  align_line();
+  if (ew_source_error()[0]) ew_doc.truncated=1;
+  ew_doc.height=py+lineheight+8;
+  ew_document_trim();
+}
+
 void ew_parse_image_source(const char *url) {
   struct ew_run EW_FAR *r;
   unsigned width = 0, height = 0, len = strlen(url) + 1;

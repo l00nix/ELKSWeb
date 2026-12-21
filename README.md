@@ -126,6 +126,8 @@ Serial-mouse setup uses the same settings as the PPC 512, with the HP's cooked-k
 
 HTTP and local HTML/text files, relative links, redirects, anchors, scrolling, forms, tables, lists, GIF images (monochrome, or 16 colours on VGA and Tandy/PCjr displays) and binary downloads. On the colour display, `<body bgcolor text link>` and `<font color>` are honoured with the nearest of the 16 fixed colours. PNG/JPEG dimensions are recognized for layout, but their pixels are not decoded. JPEG decoding is outside the current scope and is likely to remain outside future releases, similar to MicroWeb. Features have differing levels of test coverage; see [tests](tests/README.md).
 
+Local `.md` and `.markdown` files and HTTP `text/markdown` pages use the Markdown viewer. It supports ATX headings, emphasis, inline and fenced code, simple lists, quotes, and links. This is a small subset, not a full CommonMark renderer; embedded HTML is shown as text.
+
 ## Colour support in 0.5
 
 Thanks to **[@astrobleem (Chad Doebelin)](https://github.com/astrobleem)** for contributing native **Tandy/PCjr 320×200, 16-colour support**, colour GIF decoding, HTML text/background/link colours, light and dark themes, narrower layout and keyboard handling. He also contributed `color.htm`, the colour logo and the colour chart. His original commits are preserved in the project history; see [issue #2](https://github.com/l00nix/ELKSWeb/issues/2).
