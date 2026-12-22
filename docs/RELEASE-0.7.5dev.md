@@ -1,10 +1,12 @@
-# ELKSWeb and WebNX 0.7.5dev4
+# ELKSWeb and WebNX 0.7.5dev5
 
-This fourth 0.7.5dev build includes [Astrobleem's window-mode contribution](https://github.com/l00nix/ELKSWeb/pull/23). WebNX on `main` starts windowed. Earlier builds use `webnx -window`, which remains accepted by existing launchers. Ctrl+W switches between windowed and fullscreen mode. Alt+Enter is optional when the keyboard driver supports it. Shift+Tab still selects the previous link and Ctrl+F still goes forward. A Nano-X window manager such as NXDSKTOP supplies the title bar and close button.
+This fifth 0.7.5dev build includes [Astrobleem's window-mode contribution](https://github.com/l00nix/ELKSWeb/pull/23). WebNX on `main` starts windowed. Earlier builds use `webnx -window`, which remains accepted by existing launchers. Ctrl+W switches between windowed and fullscreen mode. Alt+Enter is optional when the keyboard driver supports it. Shift+Tab still selects the previous link and Ctrl+F still goes forward. A Nano-X window manager such as NXDSKTOP supplies the title bar and close button.
 
 This build retains the `webnet` helper and offline low-memory guide. Earlier PPC test builds passed EGA and CGA window startup and GIF rendering. The HP 200LX and PC-98 checks for this candidate are pending.
 
 ## Changes
+
+- [Astrobleem's PR #13](https://github.com/l00nix/ELKSWeb/pull/13) renders placeholder borders as up to four clipped filled spans, reducing Nano-X requests for an entirely visible 152 x 51 placeholder from 406 per-pixel operations to four. Label drawing and image decoding are unchanged. The shared path benefits both clients.
 
 - WebNX creates its client window without mapping it, configures its graphics context, and maps it at the first browser paint. The browser requests no automatic Nano-X client-background erase and coalesces exposures during first-page loading into the final page paint. The visible window still supports transfer cancellation and closing.
 
@@ -32,7 +34,7 @@ webnx --version
 webnet --version
 ```
 
-All three report 0.7.5dev4. The combined package upgrades the normal installation paths, so keep a separate copy of 0.7 if you want side-by-side testing. The upstream EPT nightly recipe tracks main; availability depends on its next build. This build contains no new EMS/XMS storage, UMB support, protected-mode qualification or 512 KB online-browsing claim.
+All three report 0.7.5dev5. The combined package upgrades the normal installation paths, so keep a separate copy of 0.7 if you want side-by-side testing. The upstream EPT nightly recipe tracks main; availability depends on its next build. This build contains no new EMS/XMS storage, UMB support, protected-mode qualification or 512 KB online-browsing claim.
 
 ## Preserved behavior
 
@@ -40,6 +42,23 @@ The window change applies to WebNX. The candidate retains the 0.7 first-load GIF
 
 ## Validation
 
-The combined candidate passed 411 host browser tests, 26 platform tests, the Nano-X event, text and image suites, and both 8086 ISA audits. QEMU runs in real-mode CGA and EGA and protected-mode HWVGA verified the windowed first page with a GIF, the Ctrl+W toggle in both directions and clean exit with NXDSKTOP still running. The host tests also verify that the GC is configured before the first map, `NOBACKGROUND` is set, and early exposure damage is coalesced. On the physical CGA PPC, a separate dev4 test confirmed the mapped 480 x 150 window has `NOBACKGROUND`, rendered the local FrogFind GIF, clamped a 220 x 140 resize to 240 x 140 and closed normally with NXDSKTOP running. With networking active and FTP/Telnet stopped for memory, 120 KiB of main memory was free while loaded. Both daemons and the login configuration were restored afterward. Visual startup flicker on other hardware remains a tester-verification item.
+Dev5 passed 412 host browser tests, 26 platform tests, the Nano-X event, text and image suites, and both 8086 ISA audits. CGA and EGA QEMU checks displayed a real GIF beside an image placeholder, preserved the window/fullscreen toggle and returned to the desktop. Native CGA QEMU rendered and scrolled the same mixed page and returned to the shell.
+
+### PPC placeholder benchmark
+
+Physical Amstrad PPC 512 with PicoMEM 2, CGA 640 x 200, with the existing 640 KiB plus 64 KiB UMB profile. Networking stayed active while FTP and Telnet were stopped for the test. The same instrumented binary per renderer alternated the original and new border code on a local page with two 152 x 51 placeholders. Each timing is the mean of two runs per path; first-page timing begins after platform initialization and ends after completed painting, and the second timing covers six cached page redraws. Nano-X timings include a synchronous server round trip at each measurement boundary.
+
+| Renderer | Operation | Original | Clipped spans | Reduction |
+| --- | --- | ---: | ---: | ---: |
+| WebNX | First page | 14.10 s | 5.07 s | 64.1% |
+| WebNX | Six redraws | 61.10 s | 6.95 s | 88.6% |
+| ELKSWeb | First page | 1.97 s | 1.89 s | 4.1% |
+| ELKSWeb | Six redraws | 2.78 s | 2.18 s | 21.6% |
+
+All eight runs completed with two placeholders and no decoded images. The visible WebNX client/desktop area above the taskbar clock and the full native CGA display matched pixel for pixel. The original login configuration and network daemons were restored. These timings target placeholder-heavy pages; GIF decode and network transfer times are not isolated by this benchmark. HP and PC-98 hardware retests remain welcome.
+
+### Previous candidate checks
+
+The preceding dev4 candidate passed 411 host browser tests, 26 platform tests, the Nano-X event, text and image suites, and both 8086 ISA audits. QEMU runs in real-mode CGA and EGA and protected-mode HWVGA verified the windowed first page with a GIF, the Ctrl+W toggle in both directions and clean exit with NXDSKTOP still running. The host tests also verify that the GC is configured before the first map, `NOBACKGROUND` is set, and early exposure damage is coalesced. On the physical CGA PPC, a separate dev4 test confirmed the mapped 480 x 150 window has `NOBACKGROUND`, rendered the local FrogFind GIF, clamped a 220 x 140 resize to 240 x 140 and closed normally with NXDSKTOP running. With networking active and FTP/Telnet stopped for memory, 120 KiB of main memory was free while loaded. Both daemons and the login configuration were restored afterward. Visual startup flicker on other hardware remains a tester-verification item.
 
 The physical PPC 512 with PicoMEM 2 showed improved WebNX startup and GIF loading in both ATI EGA and built-in CGA, with the CGA scrollbar confirmed after the fix. The native CGA comparison used the same instrumented binary with the first-page optimization disabled or enabled. Two runs per mode measured launch through complete page rendering. Welcome averaged 32.45 s before and 31.47 s after, FrogFind 13.69 s before and 12.81 s after. All eight runs showed every GIF and exited successfully with networking, FTP and Telnet active. These are measurements of the preceding test builds; HP 200LX and PC-98 hardware verification remains pending for this packaged candidate.

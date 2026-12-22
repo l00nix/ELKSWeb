@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.5dev5 — development candidate
+
+- Apply [astrobleem's PR #13](https://github.com/l00nix/ELKSWeb/pull/13) to draw image placeholder borders with clipped spans instead of individual pixels. Preserve exact border and label pixels in both renderers.
+- Six physical PPC CGA redraws of a two-placeholder page dropped from 61.10 s to 6.95 s in WebNX and 2.78 s to 2.18 s in ELKSWeb, with exact matching visible pixels.
+- Retain dev4's startup mapping, GIF performance, CGA scrollbar and HP/PPC fixes.
+
 ## 0.7.5dev4 — development candidate
 
 - Delay the initial WebNX window map until the first browser paint and request `GR_WM_PROPS_NOBACKGROUND` to prevent automatic client-background erases.

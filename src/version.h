@@ -3,9 +3,9 @@
 #define ELKSWEB_VERSION_H
 #ifdef ELKSWEB_NANOX
 #define EW_APP_NAME "WebNX"
-#define EW_VERSION "0.7.5dev4"
+#define EW_VERSION "0.7.5dev5"
 #else
 #define EW_APP_NAME "ELKSWeb"
-#define EW_VERSION "0.7.5dev4"
+#define EW_VERSION "0.7.5dev5"
 #endif
 #endif
