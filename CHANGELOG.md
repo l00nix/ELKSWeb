@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.5dev6 — development candidate
+
+- Integrate Astrobleem’s PR #26 to reduce fullscreen-exit flicker by retaining the outgoing Nano-X window until the replacement has painted.
+
 ## 0.7.5dev5 — development candidate
 
 - Apply [astrobleem's PR #13](https://github.com/l00nix/ELKSWeb/pull/13) to draw image placeholder borders with clipped spans instead of individual pixels. Preserve exact border and label pixels in both renderers.

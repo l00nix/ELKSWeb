@@ -1,10 +1,12 @@
-# ELKSWeb and WebNX 0.7.5dev5
+# ELKSWeb and WebNX 0.7.5dev6
 
-This fifth 0.7.5dev build includes [Astrobleem's window-mode contribution](https://github.com/l00nix/ELKSWeb/pull/23). WebNX on `main` starts windowed. Earlier builds use `webnx -window`, which remains accepted by existing launchers. Ctrl+W switches between windowed and fullscreen mode. Alt+Enter is optional when the keyboard driver supports it. Shift+Tab still selects the previous link and Ctrl+F still goes forward. A Nano-X window manager such as NXDSKTOP supplies the title bar and close button.
+This sixth 0.7.5dev build includes [Astrobleem's window-mode contribution](https://github.com/l00nix/ELKSWeb/pull/23). WebNX on `main` starts windowed. Earlier builds use `webnx -window`, which remains accepted by existing launchers. Ctrl+W switches between windowed and fullscreen mode. Alt+Enter is optional when the keyboard driver supports it. Shift+Tab still selects the previous link and Ctrl+F still goes forward. A Nano-X window manager such as NXDSKTOP supplies the title bar and close button.
 
 This build retains the `webnet` helper and offline low-memory guide. Earlier PPC test builds passed EGA and CGA window startup and GIF rendering. The HP 200LX and PC-98 checks for this candidate are pending.
 
 ## Changes
+
+- [Astrobleem’s PR #26](https://github.com/l00nix/ELKSWeb/pull/26) defers mapping and retires the outgoing window after the replacement paint during Ctrl+W transitions. Astrobleem verified the change on a physical CompuADD 386 running protected-mode ELKS.
 
 - [Astrobleem's PR #13](https://github.com/l00nix/ELKSWeb/pull/13) renders placeholder borders as up to four clipped filled spans, reducing Nano-X requests for an entirely visible 152 x 51 placeholder from 406 per-pixel operations to four. Label drawing and image decoding are unchanged. The shared path benefits both clients.
 
@@ -34,7 +36,7 @@ webnx --version
 webnet --version
 ```
 
-All three report 0.7.5dev5. The combined package upgrades the normal installation paths, so keep a separate copy of 0.7 if you want side-by-side testing. The upstream EPT nightly recipe tracks main; availability depends on its next build. This build contains no new EMS/XMS storage, UMB support, protected-mode qualification or 512 KB online-browsing claim.
+All three report 0.7.5dev6. The combined package upgrades the normal installation paths, so keep a separate copy of 0.7 if you want side-by-side testing. The upstream EPT nightly recipe tracks main; availability depends on its next build. This build contains no new EMS/XMS storage, UMB support, protected-mode qualification or 512 KB online-browsing claim.
 
 ## Preserved behavior
 
