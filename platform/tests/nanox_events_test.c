@@ -9,10 +9,10 @@
 static GR_EVENT events[16];
 static unsigned count, next, polls;
 
-static GR_WINDOW_ID active, previous;
+static GR_WINDOW_ID active, previous, painted;
 static GR_WM_PROPS props;
 static int last_width, last_height, deny_create;
-static int ega, queried, frame_ready, bitmap_count, map_calls, gc_ready;
+static int ega, queried, frame_ready, bitmap_count, map_calls, destroy_calls, gc_ready;
 static unsigned char bitmap_pixels[16];
 
 int GrOpen(void) { return 0; }
@@ -36,9 +36,14 @@ GR_WINDOW_ID GrNewWindowEx(GR_WM_PROPS flags, const char *title, GR_WINDOW_ID pa
     previous = active;
     return ++active;
 }
-void GrDestroyWindow(GR_WINDOW_ID w) { assert(w == previous); }
+void GrDestroyWindow(GR_WINDOW_ID w)
+{
+    assert(w == previous && painted == active);
+    ++destroy_calls;
+}
 void GrMapWindow(GR_WINDOW_ID w) {
     assert(w == active && gc_ready && (props & GR_WM_PROPS_NOBACKGROUND));
+    queried = frame_ready = 0;
     ++map_calls;
 }
 void GrGetWindowInfo(GR_WINDOW_ID w, GR_WINDOW_INFO *info)
@@ -57,7 +62,11 @@ void GrSetGCForeground(GR_GC_ID gc, GR_COLOR color)
 { (void)gc; ink = color; }
 void GrFillRect(GR_DRAW_ID w, GR_GC_ID gc, GR_COORD x, GR_COORD y,
                 GR_SIZE width, GR_SIZE height)
-{ (void)w; (void)gc; (void)x; (void)y; (void)width; (void)height; }
+{
+    (void)gc; (void)x; (void)y; (void)width; (void)height;
+    assert(w == active);
+    painted = w;
+}
 void GrBitmap(GR_DRAW_ID w, GR_GC_ID gc, GR_COORD x, GR_COORD y,
               GR_SIZE width, GR_SIZE height, GR_BITMAP *bits)
 {
@@ -76,7 +85,8 @@ void GrSelectEvents(GR_WINDOW_ID w, GR_EVENT_MASK mask)
     assert(w == active);
     assert(mask & GR_EVENT_MASK_CLOSE_REQ);
     assert(!!(mask & GR_EVENT_MASK_UPDATE) == !(props & GR_WM_PROPS_NODECORATE));
-    if (queried) assert(frame_ready == 2);
+    if (!(props & GR_WM_PROPS_NODECORATE)) assert(queried == 3 && frame_ready == 2);
+    else assert(!queried && !frame_ready);
 }
 void GrResizeWindow(GR_WINDOW_ID w, GR_SIZE width, GR_SIZE height)
 {
@@ -216,12 +226,25 @@ int main(void)
     event->keystroke.ch = 0x8d;
     assert(ew_getkey() == EW_KEY_WINDOW_MODE);
     assert(ew_nanox_toggle_window());
+    assert(map_calls == 1 && destroy_calls == 0);
+    assert(!ew_nanox_toggle_window());             /* cannot leak an outgoing window */
+    ew_nanox_finish_frame();                      /* no retirement before map */
+    assert(destroy_calls == 0);
     ew_nanox_show_window();
-    assert(map_calls == 2);
+    assert(map_calls == 2 && destroy_calls == 0);
     assert((props & GR_WM_PROPS_NODECORATE) && ew_screen_width == 640);
+    ew_clear(0);
+    ew_nanox_finish_frame();
+    assert(destroy_calls == 1);
     assert(ew_nanox_toggle_window());
+    assert(map_calls == 2 && destroy_calls == 1);
     ew_nanox_show_window();
-    assert(map_calls == 3);
+    assert(map_calls == 3 && destroy_calls == 1);
+    assert(queried == 3 && frame_ready == 2);      /* settle again on fullscreen exit */
+    ew_clear(0);
+    ew_nanox_finish_frame();
+    ew_nanox_finish_frame();
+    assert(destroy_calls == 2);
     assert((props & GR_WM_PROPS_CLOSEBOX) && ew_screen_width == 480);
     event = push(GR_EVENT_TYPE_UPDATE);
     event->update.wid = active;
@@ -236,9 +259,13 @@ int main(void)
     deny_create = 0;
     assert(ew_nanox_toggle_window() && ew_screen_width == 640);
     ew_nanox_show_window();
+    ew_clear(0);
+    ew_nanox_finish_frame();
     assert(ew_nanox_toggle_window() && ew_screen_width == 320);
     ew_nanox_show_window();
-    assert(map_calls == 5);
+    ew_clear(0);
+    ew_nanox_finish_frame();
+    assert(map_calls == 5 && destroy_calls == 4);
     event = push(GR_EVENT_TYPE_CLOSE_REQ);
     event->general.wid = previous;
     assert(ew_getkey() == EW_KEY_NONE && !ew_platform_closed());
@@ -255,6 +282,7 @@ int main(void)
     assert(!ew_mouse_read(&mouse));
     assert(ew_getkey() == EW_KEY_NONE);
     assert(ew_platform_closed());
+    ew_platform_shutdown();
     ega = 1;
     assert(ew_platform_init(NULL) == 0);
     ew_nanox_show_window();

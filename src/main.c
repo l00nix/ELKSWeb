@@ -557,6 +557,9 @@ static void draw(void) {
     ew_clip(SW, 0, EW_SCREEN_HEIGHT);
   }
   dirty = 0;
+#ifdef ELKSWEB_NANOX
+  ew_nanox_finish_frame();
+#endif
   if (mouse_active)
     ew_cursor_show(mouse_x, mouse_y);
 }

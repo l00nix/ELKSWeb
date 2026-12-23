@@ -57,6 +57,7 @@ int ew_getkey(void);                 /* Nonblocking; zero means no key. */
 #ifdef ELKSWEB_NANOX
 int ew_platform_exposed(void);
 void ew_nanox_show_window(void);
+void ew_nanox_finish_frame(void);
 int ew_nanox_toggle_window(void);
 int ew_nanox_apply_resize(void);
 int ew_platform_closed(void);        /* Latched window-manager close request. */

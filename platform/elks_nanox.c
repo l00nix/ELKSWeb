@@ -13,7 +13,7 @@
 #include "../src/version.h"
 
 int ew_screen_width, ew_screen_height, ew_pixel_aspect = 1, ew_color;
-static GR_WINDOW_ID window;
+static GR_WINDOW_ID window, retiring;
 static int desktop_w, desktop_h, window_w, window_h;
 static int resize_w, resize_h, windowed, mapped, wait_for_frame;
 #define MIN_WINDOW_W 240
@@ -114,28 +114,38 @@ static int set_window(int decorated)
     GR_WM_PROPS props = decorated ?
         GR_WM_PROPS_APPFRAME | GR_WM_PROPS_CAPTION | GR_WM_PROPS_CLOSEBOX |
         GR_WM_PROPS_NOAUTOMOVE | GR_WM_PROPS_NOAUTORESIZE : GR_WM_PROPS_NODECORATE;
-    GR_WINDOW_ID old = window;
-    GR_WINDOW_ID next = GrNewWindowEx(props | GR_WM_PROPS_NOBACKGROUND,
+    GR_WINDOW_ID next;
+    if (retiring) return 0;       /* allow at most one replacement per frame */
+    next = GrNewWindowEx(props | GR_WM_PROPS_NOBACKGROUND,
                                       EW_APP_NAME, GR_ROOT_WINDOW_ID,
                                       decorated ? 8 : 0, decorated ? 24 : 0,
                                       w, h, GR_RGB(0,0,0));
     if (!next) return 0;
+    retiring = window;          /* cover the desktop until replacement paint */
     window = next;
     windowed = decorated;
     mapped = 0;
-    wait_for_frame = decorated && !old;
+    wait_for_frame = decorated;
     resize_w = resize_h = 0;
-    pending_mouse = 0;
+    pending_mouse = exposed = 0;
     dimensions(w, h);
-    if (old) GrDestroyWindow(old);
     return 1;
 }
 
 int ew_nanox_toggle_window(void)
 {
-    if (!set_window(!windowed)) return 0;
-    ew_nanox_show_window();
-    return 1;
+    /* Like startup, defer the initial map until draw(), after page reflow. */
+    return set_window(!windowed);
+}
+
+void ew_nanox_finish_frame(void)
+{
+    if (retiring && mapped) {
+        /* Draw protocol requests precede this destroy on the same connection.
+         * The newly painted window stays mapped above the outgoing frame. */
+        GrDestroyWindow(retiring);
+        retiring = 0;
+    }
 }
 
 int ew_nanox_apply_resize(void)
@@ -201,6 +211,8 @@ const char *ew_platform_error(void)
 void ew_platform_shutdown(void)
 {
     close_connection();
+    window = retiring = 0;
+    mapped = 0;
 }
 
 int ew_platform_exposed(void)
