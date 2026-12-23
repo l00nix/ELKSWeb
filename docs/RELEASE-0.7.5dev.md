@@ -44,6 +44,8 @@ The window change applies to WebNX. The candidate retains the 0.7 first-load GIF
 
 ## Validation
 
+Dev6 passed 412 host browser tests, 26 platform tests, the Nano-X event, text and image suites, and both 8086 ISA audits. The CGA, EGA and protected-mode HWVGA QEMU runs preserved the FrogFind GIF and placeholder through both Ctrl+W transitions and returned to the desktop. The settled browser image matched before and after both transitions. Native CGA also rendered and scrolled the mixed page and returned to the shell.
+
 Dev5 passed 412 host browser tests, 26 platform tests, the Nano-X event, text and image suites, and both 8086 ISA audits. CGA and EGA QEMU checks displayed a real GIF beside an image placeholder, preserved the window/fullscreen toggle and returned to the desktop. Native CGA QEMU rendered and scrolled the same mixed page and returned to the shell.
 
 ### PPC placeholder benchmark
