@@ -247,6 +247,7 @@ const char *qa_current_url(void) {return current;}
  * event/text transport is tested separately with the native Nano-X build. */
 #ifdef ELKSWEB_NANOX
 void ew_nanox_show_window(void) {}
+void ew_nanox_finish_frame(void) {}
 int ew_nanox_apply_resize(void) {return 0;}
 int ew_nanox_toggle_window(void) {
   ew_screen_width = ew_screen_width == 640 ? 320 : 640;
