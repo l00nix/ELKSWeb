@@ -1,20 +1,18 @@
 # Low-memory browsing
 
-0.7.5dev provides a networking-only helper and offline guidance. It does not shrink the browser engine or change the kernel automatically. Start with 640 KB or more for testing; there is no new 512 KB online-browsing qualification.
+Start with 640 KB or more for network browsing. Available memory depends on the kernel, display server and other processes.
 
 ## Networking without FTP/Telnet
 
 From the local shell with networking stopped:
 
 ```sh
-webnet
-# Or explicitly select the PPC's Ethernet device:
-webnet ne0
+net start -d
 ```
 
-`webnet` reads the existing `/etc/net.cfg`, then replaces its shell with `ktcp -b`. It preserves the configured link, MTU and addresses. With no static IP, ktcp uses DHCP. For SLIP/CSLIP it uses the configured baud and serial device; these may be supplied as the second and third arguments, as with `net start`. It does not start FTP/Telnet, stop existing services, invoke custom network hooks, or change configuration files. An existing ktcp instance causes ktcp to reject startup. Set up the network before launching the browser. If custom hooks are required, use the normal ELKS networking workflow instead.
+This uses the existing ELKS network configuration without launching FTP and Telnet. Update ELKS if the option is unavailable.
 
-For browsing, keep the existing machine-specific display, keyboard and mouse settings, and use `exec elksweb` or `exec webnx` from the local console to avoid a waiting shell. WebNX still needs a compatible configured Nano-X server. This helper does not install or supervise one, and does not change other clients in an existing desktop.
+Use `exec elksweb` or `exec webnx` from the local console to avoid a waiting shell. WebNX requires a compatible configured Nano-X server.
 
 ## Opt-in PPC configuration
 

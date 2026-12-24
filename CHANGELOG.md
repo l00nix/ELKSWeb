@@ -2,6 +2,8 @@
 
 ## 0.7.5dev6 — development candidate
 
+- Use the ELKS network-only startup command, net start -d, and remove the redundant webnet helper.
+
 - Integrate Astrobleem’s PR #26 to reduce fullscreen-exit flicker by retaining the outgoing Nano-X window until the replacement has painted.
 
 ## 0.7.5dev5 — development candidate

@@ -53,11 +53,7 @@ Ctrl-W selects the previous link in elksweb; in webnx it toggles fullscreen.
 Mouse input depends on the console or Nano-X server.
 .SH NETWORK AND MEMORY
 Start networking before browsing HTTP sites.
-On recent ELKS, net start -d starts networking without FTP and Telnet.
-On older ELKS the included webnet helper provides this network-only startup
-using /etc/net.cfg. Run webnet from the local shell with networking stopped;
-webnet ne0 selects Ethernet, webnet --help lists serial link options.
-
+Use net start -d to start networking without FTP and Telnet.
 640 KB conventional RAM is a practical starting point. Close unused services
 while keeping ktcp active. From the local console, exec elksweb or exec webnx
 avoids a waiting shell. Images may become placeholders when memory is scarce.

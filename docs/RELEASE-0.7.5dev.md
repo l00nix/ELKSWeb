@@ -2,7 +2,7 @@
 
 This sixth 0.7.5dev build includes [Astrobleem's window-mode contribution](https://github.com/l00nix/ELKSWeb/pull/23). WebNX on `main` starts windowed. Earlier builds use `webnx -window`, which remains accepted by existing launchers. Ctrl+W switches between windowed and fullscreen mode. Alt+Enter is optional when the keyboard driver supports it. Shift+Tab still selects the previous link and Ctrl+F still goes forward. A Nano-X window manager such as NXDSKTOP supplies the title bar and close button.
 
-This build retains the `webnet` helper and offline low-memory guide. Earlier PPC test builds passed EGA and CGA window startup and GIF rendering. The HP 200LX and PC-98 checks for this candidate are pending.
+This build includes the offline low-memory guide. Earlier PPC test builds passed EGA and CGA window startup and GIF rendering. The HP 200LX and PC-98 checks for this candidate are pending.
 
 ## Changes
 
@@ -16,7 +16,7 @@ This build retains the `webnet` helper and offline low-memory guide. Earlier PPC
 - Native ELKSWeb also defers the initial placeholder paint and keeps its direct packed-pixel rendering.
 - The monochrome scrollbar follows the actual viewport width in windowed mode. The 640-pixel fullscreen geometry is preserved.
 
-- `webnet` starts only ktcp using the existing ELKS network configuration. It supports configured Ethernet or SLIP/CSLIP, and propagates startup errors without launching FTP/Telnet. It does not replace `/bin/net` or invoke its custom hooks.
+- Use ELKS `net start -d` to start networking without FTP and Telnet. The earlier browser-specific helper has been removed.
 - `/lib/web/memory.htm` explains network-only startup, `exec`, the opt-in PPC kernel profile and its tradeoffs. The full [memory report](LOW-MEMORY.md) remains in the source tree; on ELKS use `man elksweb`.
 - Kernel configuration is manual and optional. No boot file, network configuration, kernel or Nano-X server is replaced. If UMB is already configured, it remains a kernel setting. See [the upstream allocator fix](https://github.com/ghaerr/elks/pull/2877) before enabling UMB.
 
@@ -24,7 +24,7 @@ This build retains the `webnet` helper and offline low-memory guide. Earlier PPC
 
 Keep the working 0.7 installation and its configuration backed up if you want to compare the two builds.
 
-For a manual normal-path installation, the package owns `/bin/elksweb`, `/bin/webnx`, `/bin/webnet` and the shared `/lib/web` pages plus compatibility copies. This is still one combined package. Existing split-package migration rules in `NANOX-EXPERIMENT.md` apply. Native binaries can also be run from a separate directory for comparison; the built-in default pages still use `/lib/web`, so pass a candidate page path or HTTP URL explicitly when testing privately.
+For a manual normal-path installation, the package owns `/bin/elksweb`, `/bin/webnx` and the shared `/lib/web` pages plus compatibility copies. This is still one combined package. Existing split-package migration rules in `NANOX-EXPERIMENT.md` apply. Native binaries can also be run from a separate directory for comparison; the built-in default pages still use `/lib/web`, so pass a candidate page path or HTTP URL explicitly when testing privately.
 
 The 8088retro nightly catalogue carries this candidate; general remains at 0.7. Set `REPO=http://ept.8088retro.com` in `/etc/ept.cfg`, then run:
 
@@ -33,10 +33,9 @@ ept update
 ept install -n elksweb
 elksweb --version
 webnx --version
-webnet --version
 ```
 
-All three report 0.7.5dev6. The combined package upgrades the normal installation paths, so keep a separate copy of 0.7 if you want side-by-side testing. The upstream EPT nightly recipe tracks main; availability depends on its next build. This build contains no new EMS/XMS storage, UMB support, protected-mode qualification or 512 KB online-browsing claim.
+Both report 0.7.5dev6. The combined package upgrades the normal installation paths, so keep a separate copy of 0.7 if you want side-by-side testing. The upstream EPT nightly recipe tracks main; availability depends on its next build. This build contains no new EMS/XMS storage, UMB support, protected-mode qualification or 512 KB online-browsing claim.
 
 ## Preserved behavior
 

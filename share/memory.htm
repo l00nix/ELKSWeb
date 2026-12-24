@@ -4,15 +4,10 @@
 running programs and the display server. A small GIF file can need much more
 memory when decoded. Nano-X and WebNX both need memory.</p>
 <h3>Start only the network</h3>
-<p>From the local text shell, with networking stopped, run <b>net start -d</b> on recent ELKS.
-On older installations, run <b>webnet</b>.
-It reads <b>/etc/net.cfg</b> and starts ktcp without FTP or Telnet.
-For the PPC's NE2000 device, <b>webnet ne0</b> selects that interface.
-With no configured static address, ktcp requests DHCP.</p>
-<p>Use <b>webnet --help</b> for serial-network arguments. Existing network
-processes are not stopped; ktcp rejects a second instance. Custom network
-startup hooks are not run. Use the normal ELKS network setup if those hooks
-are needed. Do not stop a remote session that you still need for access.</p>
+<p>From the local text shell, with networking stopped, run <b>net start -d</b>.
+It uses the ELKS network configuration and starts ktcp without FTP or Telnet.
+If an older ELKS installation lacks this option, update ELKS.
+Do not stop a remote session that you still need for access.</p>
 <h3>Avoid a waiting shell</h3>
 <p>From the local console, use <b>exec elksweb</b>, or <b>exec webnx</b>
 with a compatible Nano-X server configured. Keep your normal display,
