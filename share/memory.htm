@@ -4,7 +4,8 @@
 running programs and the display server. A small GIF file can need much more
 memory when decoded. Nano-X and WebNX both need memory.</p>
 <h3>Start only the network</h3>
-<p>From the local text shell, with networking stopped, run <b>webnet</b>.
+<p>From the local text shell, with networking stopped, run <b>net start -d</b> on recent ELKS.
+On older installations, run <b>webnet</b>.
 It reads <b>/etc/net.cfg</b> and starts ktcp without FTP or Telnet.
 For the PPC's NE2000 device, <b>webnet ne0</b> selects that interface.
 With no configured static address, ktcp requests DHCP.</p>
@@ -27,7 +28,7 @@ values instead of adding conflicting settings. Changes take effect on reboot.
 Keep a way to restore the original file from the local console.</p>
 <p>This profile gave 22 KiB more free memory in the measured browser setup.
 It reduces disk caching and system limits, so other workloads need testing.
-It is not validated on the HP 200LX. See <b>man webnet</b> and the online low-memory guide for details.</p>
+It is not validated on the HP 200LX. See <b>man elksweb</b> and the online low-memory guide for details.</p>
 <h3>Upper and expanded memory</h3>
 <p>Do not copy UMB addresses from another machine. The PPC UMB trial did not
 pass system-health checks and exposed a likely ELKS allocator problem.

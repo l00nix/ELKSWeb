@@ -233,7 +233,7 @@ broader console testing continues. Takahiro confirmed the first-load image fix i
 
 ## Low-memory systems
 
-0.7.5dev adds `webnet` and `/lib/web/memory.htm`. See the [opt-in profile and measurements](docs/LOW-MEMORY.md); these are system configuration improvements, not a smaller browser engine.
+For network-only startup, use `net start -d` on recent ELKS. The candidate includes `webnet` as a compatibility helper for older installations and `/lib/web/memory.htm` as offline help. See the [opt-in profile and measurements](docs/LOW-MEMORY.md); these are system configuration improvements, not a smaller browser engine.
 
 On memory-constrained systems, ELKSWeb may fail to start or display GIF images. Available memory depends on the ELKS configuration and running services; a GIF can fail even when its compressed file is small.
 
@@ -267,4 +267,4 @@ Original browser code is GPL-2.0-or-later; see [COPYING](COPYING). Independently
 
 ## Installed manuals
 
-Use `man elksweb` or `man webnx` on ELKS (or `more /lib/man1/elksweb.1` on smaller images). The in-browser HTML help is still available with Ctrl-G.
+Use `man elksweb` on ELKS for both browsers (or `more /lib/man1/elksweb.1` on smaller images). The in-browser HTML help is still available with Ctrl-G.

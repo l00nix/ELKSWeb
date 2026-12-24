@@ -22,4 +22,5 @@ for file in lib/web/colornx.htm lib/elksweb/color.htm lib/webnx/color.htm; do
 done
 
 mkdir -p "$dest/lib/man1"
+rm -f "$dest/lib/man1/webnx.1" "$dest/lib/man1/webnet.1"
 cp "$base"/man/*.1 "$dest/lib/man1/"
