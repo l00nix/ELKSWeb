@@ -1,0 +1,25 @@
+.TH WEBNET 1
+.SH NAME
+webnet - start ELKS networking for low-memory browsing
+.SH SYNOPSIS
+.B webnet
+[ethernet-device|slip|cslip] [baud] [serial-device]
+.SH DESCRIPTION
+Start ktcp using the configured link, IP addresses and MTU in /etc/net.cfg.
+With no static address, ktcp uses DHCP.
+Run from the local shell when networking is stopped.
+The helper starts only ktcp; it does not launch FTP or Telnet, stop existing
+services, invoke custom networking hooks or modify configuration files.
+Use the normal net command when hooks or services are needed.
+.SH EXAMPLES
+.nf
+webnet
+webnet ne0
+exec elksweb
+.fi
+.SH FILES
+.B /etc/net.cfg
+.br
+.B /lib/web/memory.htm
+.SH SEE ALSO
+elksweb(1), webnx(1)

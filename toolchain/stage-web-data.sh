@@ -9,7 +9,6 @@ cp "$base/share/welcome.htm" "$dest/lib/web/welcome.htm"
 cp "$base/share/color.htm" "$dest/lib/web/color.htm"
 cp "$base/share/keys.htm" "$dest/lib/web/keys.htm"
 cp "$base/share/memory.htm" "$dest/lib/web/memory.htm"
-cp "$base/docs/LOW-MEMORY.md" "$dest/lib/web/memory.txt"
 cp "$base/share/elksweb.gif" "$base/share/elkswebc.gif" "$base/share/chart.gif" \
    "$base/share/nanox/webnx.gif" "$dest/lib/web/"
 # These are byte-identical compatibility copies, not separate welcome sources.
@@ -21,3 +20,6 @@ done
 for file in lib/web/colornx.htm lib/elksweb/color.htm lib/webnx/color.htm; do
     cp "$base/share/color.htm" "$dest/$file"
 done
+
+mkdir -p "$dest/lib/man1"
+cp "$base"/man/*.1 "$dest/lib/man1/"

@@ -264,3 +264,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) and the [beta testing checklist](docs/BET
 ## License and attribution
 
 Original browser code is GPL-2.0-or-later; see [COPYING](COPYING). Independently sourced font data retains its [X.Org public-domain notice](font/COPYING) and [provenance](font/provenance.json). No MicroWeb source, font, image assets or executable is embedded in ELKSWeb. The separately attributed FrogFind test fixture retains its GPL-3.0 license and provenance under [tests/fixtures/frogfind](tests/fixtures/frogfind/README.txt). Website content visible in screenshots belongs to its respective providers. Astrobleem’s photographs are reproduced with permission; see [photo provenance](docs/screenshots/colour/README.md).
+
+## Installed manuals
+
+Use `man elksweb` or `man webnx` on ELKS (or `more /lib/man1/elksweb.1` on smaller images). The in-browser HTML help is still available with Ctrl-G.
