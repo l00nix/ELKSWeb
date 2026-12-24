@@ -1,0 +1,58 @@
+.TH ELKSWEB 1
+.SH NAME
+elksweb - graphical HTTP browser for the ELKS console
+.SH SYNOPSIS
+.B elksweb
+[-video cga|ega|vga|vga-mono|tandy|pcjr] [-invert] [-noimages] [URL or file]
+.SH DESCRIPTION
+Browse simple HTML pages and GIF images from a local graphics console.
+With no address, opens the installed welcome or colour page.
+Start networking before opening an HTTP address.
+Use webnx(1) for a Nano-X session.
+.SH OPTIONS
+.TP
+.B -video mode
+Select a supported direct-console display mode.
+.TP
+.B -invert
+Invert the initial monochrome display or switch the colour theme.
+.TP
+.B -noimages
+Skip image loading to reduce memory and transfer costs.
+.TP
+.B --help
+Show command help.
+.TP
+.B --version
+Print the executable version.
+.SH CONTROLS
+Ctrl-L edits the address; Enter opens it. Ctrl-R reloads.
+Ctrl-D redraws without fetching the page again.
+Ctrl-G opens offline keyboard help.
+Ctrl-V switches theme; Ctrl-T toggles browser bars.
+Ctrl-B and Ctrl-F go back and forward.
+Tab or Ctrl-N selects the next link or control;
+Shift-Tab or Ctrl-W selects the previous one. Enter activates it.
+Arrows, Page Up/Down and Home/End scroll. Esc cancels or exits.
+.SH MEMORY AND DISPLAY
+640 KB conventional RAM is a practical starting point for network browsing.
+Available memory depends on the kernel, graphics mode and other processes.
+Images may become placeholders on low-memory systems.
+From the local shell, stop unneeded FTP and Telnet services while
+retaining ktcp, and use exec elksweb to avoid a waiting shell.
+Use the appropriate hardware display mode. Direct CGA and EGA are monochrome.
+The HP 200LX requires its compatible console and keyboard configuration.
+.SH FILES
+.TP
+.B /lib/web/welcome.htm
+Shared welcome page.
+.TP
+.B /lib/web/keys.htm
+Offline keyboard help.
+.SH LIMITATIONS
+Plain HTTP and local files; no HTTPS, JavaScript or general CSS engine.
+GIF rendering is supported; other image formats may appear as placeholders.
+.SH SEE ALSO
+webnx(1), ept(1)
+.SH PROJECT
+https://github.com/l00nix/ELKSWeb

@@ -19,3 +19,6 @@ done
 for file in lib/web/colornx.htm lib/elksweb/color.htm lib/webnx/color.htm; do
     cp "$base/share/color.htm" "$dest/$file"
 done
+
+mkdir -p "$dest/lib/man1"
+cp "$base"/man/*.1 "$dest/lib/man1/"
