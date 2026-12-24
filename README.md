@@ -243,6 +243,6 @@ Original browser code is GPL-2.0-or-later; see [COPYING](COPYING). Independently
 
 ## Installed manuals
 
-Use `man elksweb` or `man webnx` on ELKS (or `more /lib/man1/elksweb.1` on smaller images). The in-browser HTML help is still available with Ctrl-G.
+Use `man elksweb` on ELKS for both browsers (or `more /lib/man1/elksweb.1` on smaller images). The in-browser HTML help is still available with Ctrl-G.
 
-EPT package 0.7.1 is a documentation-only revision with the existing executable version and man pages.
+EPT package 0.7.2 is a documentation-only revision with the existing executable version and man pages.

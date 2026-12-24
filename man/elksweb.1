@@ -1,58 +1,71 @@
 .TH ELKSWEB 1
 .SH NAME
-elksweb - graphical HTTP browser for the ELKS console
+elksweb, webnx - graphical web browser for ELKS
 .SH SYNOPSIS
-.B elksweb
-[-video cga|ega|vga|vga-mono|tandy|pcjr] [-invert] [-noimages] [URL or file]
+.nf
+elksweb [-video mode] [-invert] [-noimages] [URL or file]
+webnx [-video nanox|pc98] [-invert] [-noimages] [URL or file]
+.fi
 .SH DESCRIPTION
-Browse simple HTML pages and GIF images from a local graphics console.
-With no address, opens the installed welcome or colour page.
-Start networking before opening an HTTP address.
-Use webnx(1) for a Nano-X session.
+Both commands use the same browser engine and welcome page.
+.B elksweb
+runs directly on the graphics console.
+.B webnx
+runs in a compatible Nano-X session.
+Start the configured Nano-X server first when using webnx.
+WebNX 0.7 starts fullscreen.
+
 .SH OPTIONS
 .TP
 .B -video mode
-Select a supported direct-console display mode.
+Direct console: cga, ega, vga, vga-mono, tandy or pcjr.
+Nano-X: nanox or pc98. Display support depends on hardware.
 .TP
 .B -invert
-Invert the initial monochrome display or switch the colour theme.
+Switch the initial colour theme.
 .TP
 .B -noimages
-Skip image loading to reduce memory and transfer costs.
+Skip image loading to save memory.
 .TP
 .B --help
-Show command help.
+Show supported options and controls.
 .TP
 .B --version
-Print the executable version.
+Print executable version.
 .SH CONTROLS
-Ctrl-L edits the address; Enter opens it. Ctrl-R reloads.
-Ctrl-D redraws without fetching the page again.
-Ctrl-G opens offline keyboard help.
-Ctrl-V switches theme; Ctrl-T toggles browser bars.
-Ctrl-B and Ctrl-F go back and forward.
-Tab or Ctrl-N selects the next link or control;
-Shift-Tab or Ctrl-W selects the previous one. Enter activates it.
-Arrows, Page Up/Down and Home/End scroll. Esc cancels or exits.
-.SH MEMORY AND DISPLAY
-640 KB conventional RAM is a practical starting point for network browsing.
-Available memory depends on the kernel, graphics mode and other processes.
-Images may become placeholders on low-memory systems.
-From the local shell, stop unneeded FTP and Telnet services while
-retaining ktcp, and use exec elksweb to avoid a waiting shell.
-Use the appropriate hardware display mode. Direct CGA and EGA are monochrome.
-The HP 200LX requires its compatible console and keyboard configuration.
-.SH FILES
-.TP
-.B /lib/web/welcome.htm
-Shared welcome page.
-.TP
-.B /lib/web/keys.htm
-Offline keyboard help.
+.nf
+Ctrl-L          Edit address
+Ctrl-R          Reload page
+Ctrl-D          Redraw current page
+Ctrl-G          Offline keyboard help
+Ctrl-V          Switch theme
+Ctrl-T          Show or hide bars
+Ctrl-B / Ctrl-F Back / forward
+Tab / Ctrl-N    Next link or control
+Shift-Tab       Previous link or control
+Enter           Activate
+Arrows/PgUp/Dn  Scroll
+Esc             Cancel or exit
+.fi
+Ctrl-W also selects the previous link.
+
+Mouse input depends on the console or Nano-X server.
+.SH NETWORK AND MEMORY
+Start networking before browsing HTTP sites.
+On recent ELKS, net start -d starts networking without FTP and Telnet.
+
+640 KB conventional RAM is a practical starting point. Close unused services
+while keeping ktcp active. From the local console, exec elksweb or exec webnx
+avoids a waiting shell. Images may become placeholders when memory is scarce.
+See the offline help and online project documentation for hardware-specific
+details.
+.SH INSTALLATION
+ept install elksweb installs both commands and the shared pages.
+If old separate webnx, webdata or elksnx packages are installed,
+back up custom files, close browsers, and remove only those old packages
+before installing elksweb.
 .SH LIMITATIONS
-Plain HTTP and local files; no HTTPS, JavaScript or general CSS engine.
-GIF rendering is supported; other image formats may appear as placeholders.
-.SH SEE ALSO
-webnx(1), ept(1)
+Plain HTTP and local files; GIF rendering; no HTTPS or JavaScript.
+Direct CGA/EGA are monochrome. Nano-X colour depends on the server.
 .SH PROJECT
 https://github.com/l00nix/ELKSWeb
