@@ -19,7 +19,6 @@ static int resize_w, resize_h, windowed, mapped, wait_for_frame;
 #define MIN_WINDOW_W 240
 #define MIN_WINDOW_H 120
 static GR_GC_ID gc;
-static int ega_bitmap_rows;
 static int clip_right, clip_top, clip_bottom, color = -1;
 static int exposed, closed, pending_mouse;
 static const char *error;
@@ -198,8 +197,6 @@ int ew_platform_init(const char *mode)
         return -1;
     }
     GrSetGCUseBackground(gc, GR_FALSE);
-    ega_bitmap_rows = info.cols == 640 && info.rows == 350 &&
-                      info.ncolors == 16 && info.pixtype == MWPF_PALETTE;
     return 0;
 }
 
@@ -406,7 +403,7 @@ void ew_row1(int x, int y, const unsigned char *line, const unsigned char *mask,
 }
 
 static int bitmap_color_row(int x, int y, const unsigned char *line,
-                            const unsigned char *mask, int width)
+                            const unsigned char *mask, int width, int rows)
 {
     /* Keep scratch space bounded. A colour bitmap replaces all the short
      * strokes of that colour while preserving transparent source pixels. */
@@ -433,35 +430,62 @@ static int bitmap_color_row(int x, int y, const unsigned char *line,
         last = ink;
     }
     /* Solid runs are cheaper as lines, especially for flat logos. */
-    if (runs <= 2 * colors) return 0;
+    if (runs <= 2 * colors * rows) return 0;
     for (i = 0; i < 16; ++i) {
         if (used & (1U << i)) {
             foreground(i);
-            GrBitmap(window, gc, x, y, width, 1, bits[i]);
+            int row;
+            for (row = 0; row < rows; ++row)
+                GrBitmap(window, gc, x, y + row, width, 1, bits[i]);
         }
     }
     return 1;
 }
 
-void ew_row4(int x, int y, const unsigned char *line, const unsigned char *mask,
-             int width)
+static void draw_rows4(int x, int y, const unsigned char *line,
+                       const unsigned char *mask, int width, int rows)
 {
     int i, start = 0, last = -1;
     unsigned phase = x & 1;
-    if (width <= 0 || x < 0 || x >= clip_right || y < clip_top || y >= clip_bottom) return;
+    if (width <= 0 || rows <= 0 || x < 0 || x >= clip_right ||
+        y < clip_top || y >= clip_bottom) return;
     if (width > clip_right-x) width = clip_right-x;
-    if (ega_bitmap_rows && bitmap_color_row(x, y, line, mask, width)) return;
+    if (rows > clip_bottom-y) rows = clip_bottom-y;
+    if (bitmap_color_row(x, y, line, mask, width, rows)) return;
     for (i=0; i<width; ++i) {
         unsigned n = phase+i;
         /* Packed pixels are phased to x; opacity starts at bit zero. */
         int ink = (!mask || (mask[i>>3] & (0x80U >> (i&7))))
                    ? (line[n>>1] >> ((n&1) ? 0 : 4)) & 15 : -1;
         if (ink == last) continue;
-        if (last >= 0) ew_hline(x+start, y, i-start, last);
+        if (last >= 0) ew_fillrect(x+start, y, i-start, rows, last);
         last = ink;
         start = i;
     }
-    if (last >= 0) ew_hline(x+start, y, width-start, last);
+    if (last >= 0) ew_fillrect(x+start, y, width-start, rows, last);
+}
+
+/* Use the same bounded bitmap workspace on every colour Nano-X display.
+ * An even 320-pixel split preserves both nibble and opacity-mask phase. */
+static void color_rows(int x, int y, const unsigned char *line,
+                       const unsigned char *mask, int width, int rows)
+{
+    if (width > 320) {
+        draw_rows4(x, y, line, mask, 320, rows);
+        draw_rows4(x+320, y, line+160, mask ? mask+40 : NULL, width-320, rows);
+    } else
+        draw_rows4(x, y, line, mask, width, rows);
+}
+
+void ew_row4(int x, int y, const unsigned char *line, const unsigned char *mask,
+             int width)
+{
+    color_rows(x, y, line, mask, width, 1);
+}
+
+void ew_nanox_rows4(int x, int y, const unsigned char *line, int width, int rows)
+{
+    color_rows(x, y, line, NULL, width, rows);
 }
 
 /* Keep using ordinary clipped Nano-X drawing. On PC-98 the ELKS server's

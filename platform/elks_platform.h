@@ -56,6 +56,8 @@ void ew_platform_shutdown(void);
 int ew_getkey(void);                 /* Nonblocking; zero means no key. */
 #ifdef ELKSWEB_NANOX
 int ew_platform_exposed(void);
+/* Draw consecutive copies of an opaque packed colour row as clipped spans. */
+void ew_nanox_rows4(int x, int y, const unsigned char *line, int width, int rows);
 void ew_nanox_show_window(void);
 void ew_nanox_finish_frame(void);
 int ew_nanox_toggle_window(void);

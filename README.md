@@ -5,13 +5,13 @@
   <img src="artwork/elksweb-wordmark-yellow-globe.png" alt="ELKSWeb logo" width="640">
 </p>
 
-# ELKSWeb 0.7.5dev7
+# ELKSWeb 0.7.5dev8
 
 An experimental graphical web browser for [ELKS Linux](https://github.com/ghaerr/elks), written in C with the native ELKS IA16 toolchain and targeting 8088-compatible machines.
 
 Inspired by [the ELKS graphical-browser discussion (#2185)](https://github.com/ghaerr/elks/discussions/2185) and [MicroWeb](https://github.com/jhhoward/MicroWeb). ELKSWeb is an original implementation.
 
-**New in 0.7.5dev7:** [Issue #28](https://github.com/l00nix/ELKSWeb/issues/28) reduces the runtime package to one shared asset set. Use `web` for the direct browser and `man web` for both clients. [PR #26](https://github.com/l00nix/ELKSWeb/pull/26) retains the outgoing WebNX window until its replacement has painted to prevent a desktop flash on fullscreen exit.  Astrobleem's [placeholder border optimization](https://github.com/l00nix/ELKSWeb/pull/13) replaces individual pixel operations with up to four clipped spans. The WebNX startup, GIF and monochrome scrollbar improvements remain. [Candidate notes](docs/RELEASE-0.7.5dev.md) · [Memory measurements](docs/LOW-MEMORY.md). Use `ept update` then `ept install -n elksweb` from the [8088retro nightly catalogue](http://ept.8088retro.com/). General remains at 0.7.
+**New in 0.7.5dev8:** [PR #16](https://github.com/l00nix/ELKSWeb/pull/16) batches identical opaque GIF rows, and complex colour rows use bounded bitmap drawing on all Nano-X colour displays. [Issue #28](https://github.com/l00nix/ELKSWeb/issues/28) reduces the runtime package to one shared asset set. Use `web` for the direct browser and `man web` for both clients. [PR #26](https://github.com/l00nix/ELKSWeb/pull/26) retains the outgoing WebNX window until its replacement has painted to prevent a desktop flash on fullscreen exit.  Astrobleem's [placeholder border optimization](https://github.com/l00nix/ELKSWeb/pull/13) replaces individual pixel operations with up to four clipped spans. The WebNX startup, GIF and monochrome scrollbar improvements remain. [Candidate notes](docs/RELEASE-0.7.5dev.md) · [Memory measurements](docs/LOW-MEMORY.md). Use `ept update` then `ept install -n elksweb` from the [8088retro nightly catalogue](http://ept.8088retro.com/). General remains at 0.7.
 
 This is a development candidate; `ept install elksweb` still selects the published stable release. See the candidate's accompanying validation record and installation notes. [0.7](https://github.com/l00nix/ELKSWeb/releases/tag/v0.7) and [0.5](https://github.com/l00nix/ELKSWeb/releases/tag/v0.5) remain available for comparison. WebNX scrolling repaints cached content; the corrupting PPC screen-copy experiment remains excluded.
 
@@ -267,4 +267,4 @@ Original browser code is GPL-2.0-or-later; see [COPYING](COPYING). Independently
 
 ## Installed manuals
 
-For dev7, use `man web` for both browsers (or `more /lib/man1/web.1` on smaller images). Stable 0.7 uses `elksweb` and `man elksweb`. The in-browser HTML help is still available with Ctrl-G.
+For dev8, use `man web` for both browsers (or `more /lib/man1/web.1` on smaller images). Stable 0.7 uses `elksweb` and `man elksweb`. The in-browser HTML help is still available with Ctrl-G.

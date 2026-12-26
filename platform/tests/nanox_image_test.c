@@ -10,12 +10,22 @@
 struct ew_document ew_doc;
 static unsigned bitmaps, fills, pixels;
 static unsigned char source[80*80], cover[80*80];
+static GR_COLOR frame[8][640], ink;
+static int verify_colors;
 
 void GrSetGCForeground(GR_GC_ID gc, GR_COLOR color)
-{ (void)gc; (void)color; }
+{ (void)gc; ink=color; }
 void GrFillRect(GR_DRAW_ID id, GR_GC_ID gc, GR_COORD x, GR_COORD y,
                 GR_SIZE w, GR_SIZE h)
-{ (void)id; (void)gc; (void)x; (void)y; (void)w; (void)h; ++fills; }
+{
+    int col, row;
+    (void)id; (void)gc; ++fills;
+    if (verify_colors) {
+        assert(x>=0 && x+w<=640 && y>=40 && y+h<=48);
+        for(row=y;row<y+h;++row) for(col=x;col<x+w;++col)
+            frame[row-40][col]=ink;
+    }
+}
 void GrBitmap(GR_DRAW_ID id, GR_GC_ID gc, GR_COORD x, GR_COORD y,
               GR_SIZE w, GR_SIZE h, GR_BITMAP *bitmap)
 {
@@ -25,7 +35,38 @@ void GrBitmap(GR_DRAW_ID id, GR_GC_ID gc, GR_COORD x, GR_COORD y,
     assert(h==1);
     ++bitmaps;
     for(row=0;row<h;++row) for(col=0;col<w;++col)
-        if(bitmap[row*stride+col/16] & (0x8000U>>(col&15))) ++pixels;
+        if(bitmap[row*stride+col/16] & (0x8000U>>(col&15))) {
+            ++pixels;
+            if (verify_colors) frame[y+row-40][x+col]=ink;
+        }
+}
+
+static void color_requests(void)
+{
+    unsigned char line[320], mask[80];
+    int i, y;
+    ew_color=1;
+    ew_clip(640,40,48);
+    verify_colors=1;
+    memset(line,0x12,sizeof(line));
+    memset(mask,0xff,sizeof(mask));
+    mask[40]=0x7f; /* First pixel after the 320-pixel split is transparent. */
+    memset(frame,0,sizeof(frame));
+    fills=bitmaps=0;
+    ew_row4(1,40,line,mask,639);
+    assert(fills==0 && bitmaps==4);
+    for(i=1;i<640;++i) {
+        GR_COLOR expected=i==321 ? 0 : (i&1) ? GR_RGB(0,170,0) : GR_RGB(0,0,170);
+        assert(frame[0][i]==expected);
+    }
+    memset(line,0x11,160);
+    memset(line+160,0x22,160);
+    fills=bitmaps=0;
+    ew_nanox_rows4(0,42,line,640,12); /* Clipped to six visible rows. */
+    assert(fills==2 && bitmaps==0);
+    for(y=2;y<8;++y) for(i=0;i<640;++i)
+        assert(frame[y][i]==(i<320 ? GR_RGB(0,0,170) : GR_RGB(0,170,0)));
+    puts("Colour GIF requests: 639 alternating pixels use 4 bitmaps; six clipped identical rows use 2 rectangles");
 }
 
 int main(void)
@@ -59,5 +100,6 @@ int main(void)
         }
     }
     printf("Nano-X scaled GIF requests: %u cases; 320x40 opaque redraw <=80 bitmaps, 0 pixel fills\n",cases);
+    color_requests();
     return 0;
 }

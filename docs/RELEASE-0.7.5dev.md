@@ -1,8 +1,8 @@
-# ELKSWeb and WebNX 0.7.5dev7
+# ELKSWeb and WebNX 0.7.5dev8
 
-This seventh 0.7.5dev build includes [Astrobleem's window-mode contribution](https://github.com/l00nix/ELKSWeb/pull/23). WebNX on `main` starts windowed. Earlier builds use `webnx -window`, which remains accepted by existing launchers. Ctrl+W switches between windowed and fullscreen mode. Alt+Enter is optional when the keyboard driver supports it. Shift+Tab still selects the previous link and Ctrl+F still goes forward. A Nano-X window manager such as NXDSKTOP supplies the title bar and close button.
+This eighth 0.7.5dev build includes [Astrobleem's window-mode contribution](https://github.com/l00nix/ELKSWeb/pull/23). WebNX on `main` starts windowed. Earlier builds use `webnx -window`, which remains accepted by existing launchers. Ctrl+W switches between windowed and fullscreen mode. Alt+Enter is optional when the keyboard driver supports it. Shift+Tab still selects the previous link and Ctrl+F still goes forward. A Nano-X window manager such as NXDSKTOP supplies the title bar and close button.
 
-This build includes the offline low-memory guide. Earlier PPC test builds passed EGA and CGA window startup and GIF rendering. The HP 200LX and PC-98 checks for this candidate are pending.
+This build includes the offline low-memory guide. Earlier PPC test builds passed EGA and CGA window startup and GIF rendering. Takahiro confirmed dev7 windowed mode and fullscreen on physical PC-98 hardware. Dev8 HP 200LX and PC-98 checks are pending.
 
 ## Changes
 
@@ -14,7 +14,7 @@ This build includes the offline low-memory guide. Earlier PPC test builds passed
 
 - WebNX creates its client window without mapping it, configures its graphics context, and maps it at the first browser paint. The browser requests no automatic Nano-X client-background erase and coalesces exposures during first-page loading into the final page paint. The visible window still supports transfer cancellation and closing.
 
-- WebNX waits for the window manager to realize the initial frame, then paints the first document with decoded GIFs. EGA 640 x 350, 16-colour Nano-X uses packed colour bitmaps for complex GIF rows, retaining the line path for simple rows.
+- WebNX waits for the window manager to realize the initial frame, then paints the first document with decoded GIFs. Nano-X uses packed colour bitmaps for complex GIF rows in all colour modes, retaining the span path for simple rows. Identical opaque source rows are batched into clipped spans (PR #16).
 - Native ELKSWeb also defers the initial placeholder paint and keeps its direct packed-pixel rendering.
 - The monochrome scrollbar follows the actual viewport width in windowed mode. The 640-pixel fullscreen geometry is preserved.
 
@@ -37,13 +37,15 @@ web --version
 webnx --version
 ```
 
-Both report 0.7.5dev7. The combined package upgrades the normal installation paths, so keep a separate copy of 0.7 if you want side-by-side testing. The upstream EPT nightly recipe tracks main; availability depends on its next build. This build contains no new EMS/XMS storage, UMB support, protected-mode qualification or 512 KB online-browsing claim.
+Both report 0.7.5dev8. The combined package upgrades the normal installation paths, so keep a separate copy of 0.7 if you want side-by-side testing. The upstream EPT nightly recipe tracks main; availability depends on its next build. This build contains no new EMS/XMS storage, UMB support, protected-mode qualification or 512 KB online-browsing claim.
 
 ## Preserved behavior
 
 The window change applies to WebNX. The candidate retains the 0.7 first-load GIF repaint, split GIF workspace, DNS/image-loading fixes, HP cooked keys, PPC/HP serial mouse and Nano-X row rendering. The corrupting experimental PPC scroll-copy path remains excluded. Issues outside this candidate, including the live page-cache report, remain separate.
 
 ## Validation
+
+Dev8 passed 403 host browser tests, 26 platform tests, the Nano-X event, text and image suites, both 8086 ISA audits, and an EPT upgrade from dev6 with all 11 files verified. The mixed GIF/placeholder page matched dev7 pixel-for-pixel in the browser area over windowed/fullscreen transitions in CGA, EGA and protected-mode HWVGA QEMU. In the driver request tests, 639 alternating colour pixels (including a transparent pixel) used four bitmap requests, and six clipped identical rows used two filled rectangles. WebNX grew by 496 bytes (104,664 bytes total); the direct executable remains 101,608 bytes. The package occupies 232 KiB in 1 KiB file blocks. The new colour-rendering speed on physical PC-98 remains to be measured.
 
 Dev7 passed 402 host browser tests, 26 platform tests, both 8086 ISA audits and an EPT upgrade from dev6. The new package has 11 files and occupies 231 KiB of 1 KiB file blocks versus 259 KiB for the previous upstream nightly.
 

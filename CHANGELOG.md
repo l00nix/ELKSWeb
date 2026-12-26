@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.5dev8 — development candidate
+
+- Integrate [PR #16](https://github.com/l00nix/ELKSWeb/pull/16): batch identical opaque GIF rows into clipped spans. Use bounded colour bitmap drawing across Nano-X display modes when it reduces requests.
+
 ## 0.7.5dev7 — development candidate
 
 - Issue #28: use web, webnx, /lib/web and man web; remove redundant installed paths.

@@ -246,6 +246,10 @@ const char *qa_current_url(void) {return current;}
 /* Exercise the same renderer under the Nano-X compile-time paths. Real client
  * event/text transport is tested separately with the native Nano-X build. */
 #ifdef ELKSWEB_NANOX
+void ew_nanox_rows4(int x,int y,const unsigned char *line,int width,int rows)
+{
+    while (rows-- > 0) ew_row4(x,y++,line,0,width);
+}
 void ew_nanox_show_window(void) {}
 void ew_nanox_finish_frame(void) {}
 int ew_nanox_apply_resize(void) {return 0;}
