@@ -1359,35 +1359,6 @@ static void mouse_event(const struct ew_mouse_event *event) {
   focused = -1;
   dirty |= DRAW_FOCUS | DRAW_STATUS;
 }
-/* Both browsers and shared samples belong to elksweb. Keep old explicit
- * launch scripts working, and fall back for manually installed older assets. */
-static const char *default_page(int colour)
-{
-  if (access("/lib/web/welcome.htm", R_OK) == 0)
-    return "/lib/web/welcome.htm";
-#ifdef ELKSWEB_NANOX
-  (void)colour;
-  if (access("/lib/web/welcnx.htm", R_OK) == 0)
-    return "/lib/web/welcnx.htm";
-  if (access("/lib/webnx/welcome.htm", R_OK) == 0)
-    return "/lib/webnx/welcome.htm";
-#else
-  if (colour && access("/lib/web/color.htm", R_OK) == 0)
-    return "/lib/web/color.htm";
-  if (colour && access("/lib/elksweb/color.htm", R_OK) == 0)
-    return "/lib/elksweb/color.htm";
-  if (access("/lib/elksweb/welcome.htm", R_OK) == 0)
-    return "/lib/elksweb/welcome.htm";
-  if (access("/root/welcome.htm", R_OK) == 0)
-    return "/root/welcome.htm";
-  /* A manually installed colour-only page is also usable in monochrome. */
-  if (access("/lib/web/color.htm", R_OK) == 0)
-    return "/lib/web/color.htm";
-  if (access("/lib/elksweb/color.htm", R_OK) == 0)
-    return "/lib/elksweb/color.htm";
-#endif
-  return NULL;
-}
 static int load_initial(const char *url) {
   int result;
   opening_page = 1;
@@ -1426,7 +1397,7 @@ int main(int argc, char **argv) {
            "Starts windowed. Ctrl-W or Alt+Enter fullscreen/window\n"
            "Usage: webnx [-video nanox|pc98] [-invert] [-noimages] [http://URL or file]\n"
 #else
-           "Usage: elksweb [-video cga|ega|vga|vga-mono|tandy|pcjr] [-invert] [-noimages] [http://URL or file]\n"
+           "Usage: web [-video cga|ega|vga|vga-mono|tandy|pcjr] [-invert] [-noimages] [http://URL or file]\n"
 #endif
            "Ctrl-L address  Ctrl-R reload  Ctrl-D redraw  Ctrl-G help\n"
            "Ctrl-V invert/dark  Ctrl-T bars  Ctrl-B/F back/forward\n"
@@ -1443,9 +1414,9 @@ int main(int argc, char **argv) {
     } else
       url = argv[i];
   }
-  if (!url && !default_page(0)) {
+  if (!url && access("/lib/web/welcome.htm", R_OK) != 0) {
     fputs(EW_APP_NAME ": no welcome page. Install shared assets with\n"
-          "  ept install -n elksweb\n"
+          "  ept install elksweb\n"
           "or supply a URL or local file.\n", stderr);
     return 1;
   }
@@ -1455,12 +1426,7 @@ int main(int argc, char **argv) {
     ew_source_free();
     return k<0 ? 1 : 0;
   }
-  if (!url) url = default_page(ew_color);
-  if (!url) { /* Assets may disappear between the preflight and video setup. */
-    ew_platform_shutdown();
-    ew_source_free();
-    return 1;
-  }
+  if (!url) url = "/lib/web/welcome.htm";
   signal(SIGINT, stopped);
   signal(SIGTERM, stopped);
   strcpy(ew_doc.title, EW_APP_NAME " " EW_VERSION);

@@ -5,13 +5,13 @@
   <img src="artwork/elksweb-wordmark-yellow-globe.png" alt="ELKSWeb logo" width="640">
 </p>
 
-# ELKSWeb 0.7.5dev6
+# ELKSWeb 0.7.5dev7
 
 An experimental graphical web browser for [ELKS Linux](https://github.com/ghaerr/elks), written in C with the native ELKS IA16 toolchain and targeting 8088-compatible machines.
 
 Inspired by [the ELKS graphical-browser discussion (#2185)](https://github.com/ghaerr/elks/discussions/2185) and [MicroWeb](https://github.com/jhhoward/MicroWeb). ELKSWeb is an original implementation.
 
-**New in 0.7.5dev6:** [PR #26](https://github.com/l00nix/ELKSWeb/pull/26) retains the outgoing WebNX window until its replacement has painted to prevent a desktop flash on fullscreen exit.  Astrobleem's [placeholder border optimization](https://github.com/l00nix/ELKSWeb/pull/13) replaces individual pixel operations with up to four clipped spans. The WebNX startup, GIF and monochrome scrollbar improvements remain. [Candidate notes](docs/RELEASE-0.7.5dev.md) · [Memory measurements](docs/LOW-MEMORY.md). Use `ept update` then `ept install -n elksweb` from the [8088retro nightly catalogue](http://ept.8088retro.com/). General remains at 0.7.
+**New in 0.7.5dev7:** [Issue #28](https://github.com/l00nix/ELKSWeb/issues/28) reduces the runtime package to one shared asset set. Use `web` for the direct browser and `man web` for both clients. [PR #26](https://github.com/l00nix/ELKSWeb/pull/26) retains the outgoing WebNX window until its replacement has painted to prevent a desktop flash on fullscreen exit.  Astrobleem's [placeholder border optimization](https://github.com/l00nix/ELKSWeb/pull/13) replaces individual pixel operations with up to four clipped spans. The WebNX startup, GIF and monochrome scrollbar improvements remain. [Candidate notes](docs/RELEASE-0.7.5dev.md) · [Memory measurements](docs/LOW-MEMORY.md). Use `ept update` then `ept install -n elksweb` from the [8088retro nightly catalogue](http://ept.8088retro.com/). General remains at 0.7.
 
 This is a development candidate; `ept install elksweb` still selects the published stable release. See the candidate's accompanying validation record and installation notes. [0.7](https://github.com/l00nix/ELKSWeb/releases/tag/v0.7) and [0.5](https://github.com/l00nix/ELKSWeb/releases/tag/v0.5) remain available for comparison. WebNX scrolling repaints cached content; the corrupting PPC screen-copy experiment remains excluded.
 
@@ -182,12 +182,12 @@ These navigation shortcuts apply to normal page browsing. In an address or text 
 ## Command-line options
 
 ```text
-elksweb [-video cga|ega|vga|vga-mono|tandy|pcjr] [-invert] [-noimages] [http://URL or local-file]
+web [-video cga|ega|vga|vga-mono|tandy|pcjr] [-invert] [-noimages] [http://URL or local-file]
 ```
 
 Without `-video`, ELKSWeb displays a text-console selector before entering graphics. Choose 1, 2, 3 or 5 (VGA monochrome) and press Enter; Enter alone selects CGA, and Q followed by Enter quits. Only detected modes are listed. `-video cga`, `-video ega` or `-video vga` bypasses the selector; unsupported modes fail without changing graphics or console settings.
 
-When the kernel confirms a Tandy or PCjr video reservation the selector also lists `4`, the 320×200 16-colour mode, and Enter alone selects it. `-video tandy` and `-video pcjr` are the same mode. On the colour display the default start page is `/lib/elksweb/color.htm` when installed. Colour images are stored at four bits per pixel, reduced while decoding to fit 616 pixels on VGA or 304 pixels on Tandy/PCjr, with a 200-row storage limit. Decoded pixel buffers are capped at 80 KB per page; transparency masks, compressed input and decoder working memory are additional. Images are retried at lower resolutions when memory is short, but can still become placeholders if all attempts fail.
+When the kernel confirms a Tandy or PCjr video reservation the selector also lists `4`, the 320×200 16-colour mode, and Enter alone selects it. `-video tandy` and `-video pcjr` are the same mode. The shared welcome page links to `/lib/web/color.htm` for colour demonstrations. Colour images are stored at four bits per pixel, reduced while decoding to fit 616 pixels on VGA or 304 pixels on Tandy/PCjr, with a 200-row storage limit. Decoded pixel buffers are capped at 80 KB per page; transparency masks, compressed input and decoder working memory are additional. Images are retried at lower resolutions when memory is short, but can still become placeholders if all attempts fail.
 
 Keyboard notes for these machines: the PCjr kernel reads keys through the BIOS, so ELKSWeb uses translated keys there automatically. On a Tandy the original 90-key keyboard's arrow and Home scan codes are accepted as well as the XT ones; set `ELKSWEB_KEYBOARD=xt` to disable that, or `ELKSWEB_KEYBOARD=tandy` to force it.
 
@@ -200,8 +200,8 @@ This colour mode is experimental. The supplied implementation was exercised in 8
 Download the [0.7 runtime package](https://github.com/l00nix/ELKSWeb/releases/tag/v0.7) on a modern computer, verify its checksum, and transfer it to an existing ELKS installation. Copy the archive’s `bin/` and `lib/` contents to `/bin/` and `/lib/`, preserving executable permissions. Both browsers use `/lib/web/welcome.htm`. The executable is always named `elksweb`. Keep the included notices and corresponding-source archive available.
 
 ```sh
-chmod 755 /bin/elksweb
-elksweb --version
+chmod 755 /bin/web
+web --version
 elksweb
 ```
 
@@ -240,7 +240,7 @@ On memory-constrained systems, ELKSWeb may fail to start or display GIF images. 
 From the machine's local graphics console, prefix your normal launch command with `exec` to replace the waiting shell and free its memory. For a standard installation:
 
 ```sh
-exec elksweb
+exec web
 ```
 
 Keep any display options and mouse or keyboard environment settings you normally use. If you have a custom launcher, use `exec /root/startweb` instead. After exiting from a normal login session, log in again.
@@ -267,4 +267,4 @@ Original browser code is GPL-2.0-or-later; see [COPYING](COPYING). Independently
 
 ## Installed manuals
 
-Use `man elksweb` on ELKS for both browsers (or `more /lib/man1/elksweb.1` on smaller images). The in-browser HTML help is still available with Ctrl-G.
+For dev7, use `man web` for both browsers (or `more /lib/man1/web.1` on smaller images). Stable 0.7 uses `elksweb` and `man elksweb`. The in-browser HTML help is still available with Ctrl-G.

@@ -1,9 +1,9 @@
-<html><head><title>Welcome to ELKSWeb and WebNX 0.7.5dev6</title></head><body>
+<html><head><title>Welcome to ELKSWeb and WebNX 0.7.5dev7</title></head><body>
 <center><img src="/lib/web/elksweb.gif" width="160" height="54" alt="ELKSWeb">
 <img src="/lib/web/webnx.gif" width="152" height="51" alt="WebNX"><br>
-<b>ELKSWeb and WebNX 0.7.5dev6 - two ways to browse</b></center>
+<b>ELKSWeb and WebNX 0.7.5dev7 - two ways to browse</b></center>
 <hr>
-<p><b>elksweb</b> browses directly from the graphics console.
+<p><b>web</b> browses directly from the graphics console.
 <b>webnx</b> browses through Nano-X. Both open this page and use the same browser engine.</p>
 <p><b>Browse:</b> press <b>Ctrl-L</b>, enter a hostname or HTTP address, then press
 <b>Enter</b>. Select links with <b>Tab</b> and <b>Enter</b>.</p>
@@ -26,8 +26,8 @@
 <b>F2</b> invert / dark theme, <b>F3</b> show / hide browser bars.
 Nano-X key availability depends on its server and input driver.</p>
 <h3>Choose how to browse</h3>
-<p><b>Direct console:</b> run <b>elksweb</b> and choose a display mode.
-Enter alone chooses CGA. Or run <b>elksweb -video cga</b> for a monochrome display.
+<p><b>Direct console:</b> run <b>web</b> and choose a display mode.
+Enter alone chooses CGA. Or run <b>web -video cga</b> for a monochrome display.
 VGA, Tandy and PCjr colour modes require compatible hardware and ELKS setup.
 HP cooked-key and PPC/HP serial-mouse settings are retained.</p>
 <p><b>Nano-X:</b> run <b>webnx</b> with a compatible Nano-X server installed.
@@ -38,13 +38,13 @@ Closing WebNX in an existing desktop leaves other clients running.</p>
 Open <b>/lib/web/welcome.htm</b> to return here. Use <b>exec</b> before your
 launch command to replace the waiting shell and save its memory.</p>
 <h3>Installation and testing</h3>
-<p>This 0.7.5dev6 candidate improves fullscreen transitions, draws image placeholder borders faster and
+<p>This 0.7.5dev7 candidate improves fullscreen transitions, draws image placeholder borders faster and
 retains the WebNX startup, GIF and monochrome scrollbar improvements. Use <b>net start -d</b> for network-only startup and see the offline <a href="/lib/web/memory.htm">low-memory guide</a>.
 It retains the keyboard controls and HP/PPC fixes.</p>
 <p>Stable 0.7 remains available. This candidate does not change boot settings,
 install a Nano-X server, or enable UMB, EMS or XMS. Follow the online
 release notes to install the candidate alongside the working version.
-Older split packages require the migration described in <b>man elksweb</b>.</p>
+Use <b>man web</b> for both browser commands.</p>
 <h3>What to expect</h3>
 <p>HTTP and local HTML or text are supported. GIFs display; JPEG and PNG use
 placeholders. HTTPS, CSS and JavaScript are not supported. Large pages and

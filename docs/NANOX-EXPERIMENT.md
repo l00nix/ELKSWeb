@@ -2,9 +2,9 @@
 
 Release **0.7** includes control-key alternatives, offline help, synchronous Nano-X event polling and packed-row GIF repainting. See the [release notes](RELEASE-0.7.md). The PPC screen-copy experiment is excluded; scrolling repaints cached content.
 
-One `elksweb` package contains the direct `/bin/elksweb` browser, the optional
+Current dev7 installs the direct `/bin/web` browser in the `elksweb` package. Stable 0.7 uses `/bin/elksweb`; the package also contains the optional
 `/bin/webnx` Nano-X client, and shared pages/images under `/lib/web/`.
-Both executables report **0.7** and open `/lib/web/welcome.htm` by default,
+Both executables in the stable release report **0.7** and open `/lib/web/welcome.htm` by default,
 including in native colour modes. The page shows both logos, common controls,
 and the differences between direct-console and Nano-X browsing. Colour tests
 are linked from the welcome page. This follows ghaerr's PR #5 guidance.
@@ -95,15 +95,10 @@ records and reinstall `elksweb` using the command above. Do not hand-edit the
 EPT database. The `webnx`, `webdata` and `elksnx` packages are no longer listed
 in this nightly catalogue; the executable is still named `webnx`.
 
-Earlier direct-only `elksweb` installations upgrade normally. Existing explicit
-page paths are retained as compatibility copies of the same common sources:
-`/lib/web/welcnx.htm`, `start.htm`, `startnx.htm`, `/lib/elksweb/welcome.htm`,
-`/lib/webnx/welcome.htm` and `/lib/elksnx/welcome.htm`. Old colour-page paths also
-remain available. These copies use absolute `/lib/web/` asset links. Source
-maintainers edit only `share/welcome.htm` and `share/color.htm`; the staging
-script generates all compatibility copies. Paths fit FAT 8.3. Personal files
-under `/root` are not replaced, and explicit URL/file arguments still work.
-Update any old `/bin/elksnx` launch commands to `/bin/webnx`.
+The dev7 package installs one copy of every runtime file under /lib/web.
+Update launch commands to web or webnx and use /lib/web/welcome.htm.
+Stable 0.7 retains its historical layout.
+Personal files under /root remain available and explicit URL/file arguments work.
 
 A bare launch without any default page prints `ept install elksweb` before
 initializing graphics. `ept remove elksweb` removes both clients and the bundled

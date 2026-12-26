@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.5dev7 — development candidate
+
+- Issue #28: use web, webnx, /lib/web and man web; remove redundant installed paths.
+
 ## 0.7.5dev6 — development candidate
 
 - Use the ELKS network-only startup command, net start -d, and remove the redundant webnet helper.

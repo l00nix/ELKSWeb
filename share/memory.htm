@@ -1,4 +1,4 @@
-<html><head><title>Low-memory guide - ELKSWeb / WebNX 0.7.5dev6</title></head><body>
+<html><head><title>Low-memory guide - ELKSWeb / WebNX 0.7.5dev7</title></head><body>
 <h2>Browsing with limited RAM</h2>
 <p>Start with 640 KB or more for testing. Available memory depends on ELKS,
 running programs and the display server. A small GIF file can need much more
@@ -9,7 +9,7 @@ It uses the ELKS network configuration and starts ktcp without FTP or Telnet.
 If an older ELKS installation lacks this option, update ELKS.
 Do not stop a remote session that you still need for access.</p>
 <h3>Avoid a waiting shell</h3>
-<p>From the local console, use <b>exec elksweb</b>, or <b>exec webnx</b>
+<p>From the local console, use <b>exec web</b>, or <b>exec webnx</b>
 with a compatible Nano-X server configured. Keep your normal display,
 keyboard and serial-mouse settings. Exiting the browser can return to login.
 The <b>-noimages</b> option can help, but does not guarantee a page will fit.</p>
@@ -23,7 +23,7 @@ values instead of adding conflicting settings. Changes take effect on reboot.
 Keep a way to restore the original file from the local console.</p>
 <p>This profile gave 22 KiB more free memory in the measured browser setup.
 It reduces disk caching and system limits, so other workloads need testing.
-It is not validated on the HP 200LX. See <b>man elksweb</b> and the online low-memory guide for details.</p>
+It is not validated on the HP 200LX. See <b>man web</b> and the online low-memory guide for details.</p>
 <h3>Upper and expanded memory</h3>
 <p>Do not copy UMB addresses from another machine. The PPC UMB trial did not
 pass system-health checks and exposed a likely ELKS allocator problem.

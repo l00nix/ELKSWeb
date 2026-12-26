@@ -12,7 +12,7 @@ net start -d
 
 This uses the existing ELKS network configuration without launching FTP and Telnet. Update ELKS if the option is unavailable.
 
-Use `exec elksweb` or `exec webnx` from the local console to avoid a waiting shell. WebNX requires a compatible configured Nano-X server.
+Use `exec web` or `exec webnx` from the local console to avoid a waiting shell. WebNX requires a compatible configured Nano-X server.
 
 ## Opt-in PPC configuration
 

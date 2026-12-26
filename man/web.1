@@ -1,14 +1,14 @@
-.TH ELKSWEB 1
+.TH WEB 1
 .SH NAME
-elksweb, webnx - graphical web browser for ELKS
+web, webnx - graphical web browser for ELKS
 .SH SYNOPSIS
 .nf
-elksweb [-video mode] [-invert] [-noimages] [URL or file]
+web [-video mode] [-invert] [-noimages] [URL or file]
 webnx [-video nanox|pc98] [-invert] [-noimages] [URL or file]
 .fi
 .SH DESCRIPTION
 Both commands use the same browser engine and welcome page.
-.B elksweb
+.B web
 runs directly on the graphics console.
 .B webnx
 runs in a compatible Nano-X session.
@@ -48,22 +48,19 @@ Enter           Activate
 Arrows/PgUp/Dn  Scroll
 Esc             Cancel or exit
 .fi
-Ctrl-W selects the previous link in elksweb; in webnx it toggles fullscreen.
+Ctrl-W selects the previous link in web; in webnx it toggles fullscreen.
 
 Mouse input depends on the console or Nano-X server.
 .SH NETWORK AND MEMORY
 Start networking before browsing HTTP sites.
 Use net start -d to start networking without FTP and Telnet.
 640 KB conventional RAM is a practical starting point. Close unused services
-while keeping ktcp active. From the local console, exec elksweb or exec webnx
+while keeping ktcp active. From the local console, exec web or exec webnx
 avoids a waiting shell. Images may become placeholders when memory is scarce.
 See the offline help and online project documentation for hardware-specific
 details.
 .SH INSTALLATION
 ept install elksweb installs both commands and the shared pages.
-If old separate webnx, webdata or elksnx packages are installed,
-back up custom files, close browsers, and remove only those old packages
-before installing elksweb.
 .SH LIMITATIONS
 Plain HTTP and local files; GIF rendering; no HTTPS or JavaScript.
 Direct CGA/EGA are monochrome. Nano-X colour depends on the server.

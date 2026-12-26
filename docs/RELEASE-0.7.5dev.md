@@ -1,10 +1,12 @@
-# ELKSWeb and WebNX 0.7.5dev6
+# ELKSWeb and WebNX 0.7.5dev7
 
-This sixth 0.7.5dev build includes [Astrobleem's window-mode contribution](https://github.com/l00nix/ELKSWeb/pull/23). WebNX on `main` starts windowed. Earlier builds use `webnx -window`, which remains accepted by existing launchers. Ctrl+W switches between windowed and fullscreen mode. Alt+Enter is optional when the keyboard driver supports it. Shift+Tab still selects the previous link and Ctrl+F still goes forward. A Nano-X window manager such as NXDSKTOP supplies the title bar and close button.
+This seventh 0.7.5dev build includes [Astrobleem's window-mode contribution](https://github.com/l00nix/ELKSWeb/pull/23). WebNX on `main` starts windowed. Earlier builds use `webnx -window`, which remains accepted by existing launchers. Ctrl+W switches between windowed and fullscreen mode. Alt+Enter is optional when the keyboard driver supports it. Shift+Tab still selects the previous link and Ctrl+F still goes forward. A Nano-X window manager such as NXDSKTOP supplies the title bar and close button.
 
 This build includes the offline low-memory guide. Earlier PPC test builds passed EGA and CGA window startup and GIF rendering. The HP 200LX and PC-98 checks for this candidate are pending.
 
 ## Changes
+
+- Issue #28: direct command is `web`; both clients use `/lib/web/welcome.htm` and one `man web` page. Removed duplicated page paths and startup fallbacks. Artwork credits remain in the source repository.
 
 - [Astrobleem’s PR #26](https://github.com/l00nix/ELKSWeb/pull/26) defers mapping and retires the outgoing window after the replacement paint during Ctrl+W transitions. Astrobleem verified the change on a physical CompuADD 386 running protected-mode ELKS.
 
@@ -17,31 +19,33 @@ This build includes the offline low-memory guide. Earlier PPC test builds passed
 - The monochrome scrollbar follows the actual viewport width in windowed mode. The 640-pixel fullscreen geometry is preserved.
 
 - Use ELKS `net start -d` to start networking without FTP and Telnet. The earlier browser-specific helper has been removed.
-- `/lib/web/memory.htm` explains network-only startup, `exec`, the opt-in PPC kernel profile and its tradeoffs. The full [memory report](LOW-MEMORY.md) remains in the source tree; on ELKS use `man elksweb`.
+- `/lib/web/memory.htm` explains network-only startup, `exec`, the opt-in PPC kernel profile and its tradeoffs. The full [memory report](LOW-MEMORY.md) remains in the source tree; on ELKS use `man web`.
 - Kernel configuration is manual and optional. No boot file, network configuration, kernel or Nano-X server is replaced. If UMB is already configured, it remains a kernel setting. See [the upstream allocator fix](https://github.com/ghaerr/elks/pull/2877) before enabling UMB.
 
 ## Candidate installation
 
 Keep the working 0.7 installation and its configuration backed up if you want to compare the two builds.
 
-For a manual normal-path installation, the package owns `/bin/elksweb`, `/bin/webnx` and the shared `/lib/web` pages plus compatibility copies. This is still one combined package. Existing split-package migration rules in `NANOX-EXPERIMENT.md` apply. Native binaries can also be run from a separate directory for comparison; the built-in default pages still use `/lib/web`, so pass a candidate page path or HTTP URL explicitly when testing privately.
+For a manual normal-path installation, the package owns `/bin/web`, `/bin/webnx` and one set of shared `/lib/web` pages and `/lib/man1/web.1`. This is still one combined package. Use the current EPT upgrade command to replace old package-owned paths. Native binaries can also be run from a separate directory for comparison; the built-in default pages still use `/lib/web`, so pass a candidate page path or HTTP URL explicitly when testing privately.
 
 The 8088retro nightly catalogue carries this candidate; general remains at 0.7. Set `REPO=http://ept.8088retro.com` in `/etc/ept.cfg`, then run:
 
 ```sh
 ept update
 ept install -n elksweb
-elksweb --version
+web --version
 webnx --version
 ```
 
-Both report 0.7.5dev6. The combined package upgrades the normal installation paths, so keep a separate copy of 0.7 if you want side-by-side testing. The upstream EPT nightly recipe tracks main; availability depends on its next build. This build contains no new EMS/XMS storage, UMB support, protected-mode qualification or 512 KB online-browsing claim.
+Both report 0.7.5dev7. The combined package upgrades the normal installation paths, so keep a separate copy of 0.7 if you want side-by-side testing. The upstream EPT nightly recipe tracks main; availability depends on its next build. This build contains no new EMS/XMS storage, UMB support, protected-mode qualification or 512 KB online-browsing claim.
 
 ## Preserved behavior
 
 The window change applies to WebNX. The candidate retains the 0.7 first-load GIF repaint, split GIF workspace, DNS/image-loading fixes, HP cooked keys, PPC/HP serial mouse and Nano-X row rendering. The corrupting experimental PPC scroll-copy path remains excluded. Issues outside this candidate, including the live page-cache report, remain separate.
 
 ## Validation
+
+Dev7 passed 402 host browser tests, 26 platform tests, both 8086 ISA audits and an EPT upgrade from dev6. The new package has 11 files and occupies 231 KiB of 1 KiB file blocks versus 259 KiB for the previous upstream nightly.
 
 Dev6 passed 412 host browser tests, 26 platform tests, the Nano-X event, text and image suites, and both 8086 ISA audits. The CGA, EGA and protected-mode HWVGA QEMU runs preserved the FrogFind GIF and placeholder through both Ctrl+W transitions and returned to the desktop. The settled browser image matched before and after both transitions. Native CGA also rendered and scrolled the mixed page and returned to the shell.
 
