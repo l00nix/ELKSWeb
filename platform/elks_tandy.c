@@ -109,6 +109,26 @@ void ew_tandy_row(int x, int y, const unsigned char *line,
     unsigned offset = EW_TANDY_OFFSET(x, y), i = 0, n;
     unsigned char keep, merged[EW_TANDY_ROW_BYTES + 1];
     if (!width) return;
+    if (mask && width <= 7) {
+        /* Short glyph/bitmap rows fit one opacity byte and at most four
+         * packed destination bytes. Consume both nibbles at once. Avoid
+         * copying an entire small span into the generic merge scratch or
+         * making two independent far writes when both pixels are opaque. */
+        unsigned char cover=(unsigned char)(mask[0] & (255U << (8-width)));
+        cover >>= x & 1;
+        for (; cover; ++offset, ++line, cover <<= 2) {
+            switch (cover & 0xc0) {
+            case 0xc0: ew_tandy_video[offset]=*line; break;
+            case 0x80:
+                ew_tandy_video[offset]=(ew_tandy_video[offset]&0x0f)|(*line&0xf0);
+                break;
+            case 0x40:
+                ew_tandy_video[offset]=(ew_tandy_video[offset]&0xf0)|(*line&0x0f);
+                break;
+            }
+        }
+        return;
+    }
     if (mask) {
         /* Fetch the row once, merge in near memory, store it once: far
          * read-modify-write per pixel is several times slower on an 8088. */
