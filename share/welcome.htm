@@ -1,57 +1,16 @@
-<html><head><title>Welcome to ELKSWeb and WebNX 0.7.5dev8</title></head><body>
-<center><img src="/lib/web/elksweb.gif" width="160" height="54" alt="ELKSWeb">
-<img src="/lib/web/webnx.gif" width="152" height="51" alt="WebNX"><br>
-<b>ELKSWeb and WebNX 0.7.5dev8 - two ways to browse</b></center>
-<hr>
-<p><b>web</b> browses directly from the graphics console.
-<b>webnx</b> browses through Nano-X. Both open this page and use the same browser engine.</p>
-<p><b>Browse:</b> press <b>Ctrl-L</b>, enter a hostname or HTTP address, then press
-<b>Enter</b>. Select links with <b>Tab</b> and <b>Enter</b>.</p>
-<p><a href="http://frogfind.8088retro.com/">FrogFind search</a> |
-<a href="http://68knews.8088retro.com/">68k news mirror</a> |
-<a href="http://httpedia.com/">HTTPedia</a> |
-<a href="/lib/web/color.htm">Colour demo</a> |
-<a href="/lib/web/keys.htm">Keyboard help</a> |
+<html><head><title>Welcome to ELKSWeb</title></head><body>
+<center><img src="/lib/web/elksweb.gif" width="160" height="54" alt="ELKSWeb"><br>
+<b>ELKSWeb 0.7.5dev9</b></center>
+<p>Press <b>Ctrl-L</b> to enter an HTTP address or local file.
+Use <b>Tab</b> to select a link and <b>Enter</b> to open it.</p>
+<p><a href="http://frogfind.8088retro.com/">FrogFind</a> |
+<a href="http://68knews.8088retro.com/">68k news</a> |
+<a href="http://httpedia.com/">HTTPedia</a></p>
+<p>ELKSWeb runs on the graphics console. Press <b>Shift-Tab</b> or
+<b>Ctrl-W</b> to select the previous link.</p>
+<p><b>Ctrl-B</b> goes back. <b>Ctrl-R</b> reloads.
+<b>Ctrl-G</b> opens keyboard help. <b>Esc</b> cancels or exits.</p>
+<p><a href="/lib/web/color.htm">Colour demo</a> | <a href="/lib/web/keys.htm">Keyboard help</a> |
 <a href="/lib/web/memory.htm">Low-memory guide</a></p>
-<a name="keys"></a><h3>Common controls</h3>
-<p><b>Ctrl-G</b> opens the offline <a href="/lib/web/keys.htm">keyboard help page</a>.<br>
-<b>Ctrl-R</b> reloads; <b>Ctrl-D</b> redraws without fetching the page again.<br>
-<b>Ctrl-V</b> switches light/dark; <b>Ctrl-T</b> shows/hides browser bars.<br>
-<b>Ctrl-B / Ctrl-F</b> go back / forward. <b>Ctrl-N</b> selects next; in WebNX <b>Ctrl-W</b> toggles fullscreen/windowed.</p>
-<p><b>Tab / Shift-Tab</b> next / previous link or control. <b>Enter</b> activate.<br>
-<b>Arrows / Page Up / Page Down</b> scroll. <b>Home / End</b> beginning / end.<br>
-<b>Backspace</b> back. <b>Escape</b> exit or cancel editing.<br>
-<b>Ctrl-L</b> edit the address. The top-left buttons go back and forward.</p>
-<p>Function keys, where supported: <b>F6</b> address, <b>F5</b> reload,
-<b>F2</b> invert / dark theme, <b>F3</b> show / hide browser bars.
-Nano-X key availability depends on its server and input driver.</p>
-<h3>Choose how to browse</h3>
-<p><b>Direct console:</b> run <b>web</b> and choose a display mode.
-Enter alone chooses CGA. Or run <b>web -video cga</b> for a monochrome display.
-VGA, Tandy and PCjr colour modes require compatible hardware and ELKS setup.
-HP cooked-key and PPC/HP serial-mouse settings are retained.</p>
-<p><b>Nano-X:</b> run <b>webnx</b> with a compatible Nano-X server installed.
-Nano-X supplies the display, keyboard and mouse. Its client library can start
-an installed server; the server handles session shutdown and console restoration.
-Closing WebNX in an existing desktop leaves other clients running.</p>
-<p>Both accept a URL or local filename, <b>-invert</b> and <b>-noimages</b>.
-Open <b>/lib/web/welcome.htm</b> to return here. Use <b>exec</b> before your
-launch command to replace the waiting shell and save its memory.</p>
-<h3>Installation and testing</h3>
-<p>This 0.7.5dev8 candidate improves fullscreen transitions, draws image placeholder borders faster and
-retains the WebNX startup, GIF and monochrome scrollbar improvements. Use <b>net start -d</b> for network-only startup and see the offline <a href="/lib/web/memory.htm">low-memory guide</a>.
-It retains the keyboard controls and HP/PPC fixes.</p>
-<p>Stable 0.7 remains available. This candidate does not change boot settings,
-install a Nano-X server, or enable UMB, EMS or XMS. Follow the online
-release notes to install the candidate alongside the working version.
-Use <b>man web</b> for both browser commands.</p>
-<h3>What to expect</h3>
-<p>HTTP and local HTML or text are supported. GIFs display; JPEG and PNG use
-placeholders. HTTPS, CSS and JavaScript are not supported. Large pages and
-images may exceed available memory; loading on an 8088 can take time.</p>
-<p>This page works offline. Internet links need working ELKS networking.
-Configure the network before opening HTTP pages.</p>
-<hr><p>Thanks to astrobleem for colour, scrolling, Nano-X and WebNX artwork;
-to ghaerr for guidance and the common page/package suggestion; and to the
-ELKS community and hardware testers.</p>
+<p>Run <b>man web</b> for options. For a Nano-X window, try the separate webnx package.</p>
 </body></html>

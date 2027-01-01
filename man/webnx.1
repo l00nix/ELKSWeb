@@ -1,0 +1,52 @@
+.TH WEBNX 1
+.SH NAME
+webnx - graphical web browser for Nano-X
+.SH SYNOPSIS
+.B webnx
+[-video nanox|pc98] [-invert] [-noimages] [URL or file]
+.SH DESCRIPTION
+Start a compatible Nano-X server first. WebNX opens in a window.
+A window manager such as NXDSKTOP provides window decorations.
+Without an address WebNX opens /lib/webnx/welcome.htm.
+.SH OPTIONS
+.TP
+.B -video mode
+Select nanox or pc98.
+.TP
+.B -invert
+Switch the initial colour theme.
+.TP
+.B -noimages
+Skip image loading to save memory.
+.TP
+.B --help
+Show supported options and controls.
+.TP
+.B --version
+Print executable version.
+.SH CONTROLS
+.nf
+Ctrl-L          Edit address
+Ctrl-R          Reload page
+Ctrl-D          Redraw current page
+Ctrl-G          Offline keyboard help
+Ctrl-V          Switch theme
+Ctrl-T          Show or hide bars
+Ctrl-B / Ctrl-F Back / forward
+Tab / Ctrl-N    Next link or control
+Shift-Tab       Previous link or control
+Enter           Activate
+Arrows/PgUp/Dn  Scroll
+Esc             Cancel or exit
+.fi
+Ctrl-W toggles fullscreen. Alt-Enter also works on some keyboards.
+The Nano-X server supplies keyboard and mouse input.
+.SH NETWORK AND MEMORY
+For HTTP, start networking first. From a local shell, net start -d
+starts networking without FTP and Telnet. Close unused services.
+Use exec webnx to release the waiting shell if memory is tight.
+.SH LIMITATIONS
+Plain HTTP, local files and GIFs. No HTTPS or JavaScript.
+Colour depends on the Nano-X server.
+.SH PROJECT
+https://github.com/l00nix/ELKSWeb

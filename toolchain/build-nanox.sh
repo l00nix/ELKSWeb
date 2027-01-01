@@ -40,6 +40,6 @@ for source in src/*.c image/*.c font/*.c platform/elks_nanox.c \
 done
 "$cc" -march=i8086 -mtune=i8086 -mcmodel=medium -melks-libc \
     -Wl,--gc-sections,-Map,"$out/elksweb.map" "$@" -o "$out/webnx"
-# Stage the same pages used by the direct browser and compatibility paths.
-sh toolchain/stage-web-data.sh "$out"
+# Stage only WebNX files for this standalone build.
+sh toolchain/stage-web-data.sh "$out" webnx
 printf '%s\n' "WebNX runtime built: $out/webnx"

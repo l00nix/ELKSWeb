@@ -9,15 +9,9 @@ template="$TOPDIR/elkscmd/rootfs_template"
 case "${ELKSWEB_TEST_FIXTURES:-0}" in 0|1) ;; *)
     echo 'ELKSWEB_TEST_FIXTURES must be 0 or 1' >&2; exit 2 ;;
 esac
-install "$app_root/build/elksweb" "$template/bin/elksweb"
-mkdir -p "$template/root" "$template/lib/elksweb"
-install -m 644 "$app_root/share/welcome.htm" "$template/lib/elksweb/welcome.htm"
-install -m 644 "$app_root/share/elksweb.gif" "$template/lib/elksweb/elksweb.gif"
-for asset in color.htm elkswebc.gif chart.gif; do
-    install -m 644 "$app_root/share/$asset" "$template/lib/elksweb/$asset"
-done
-install -m 644 "$app_root/share/logo-source.txt" "$template/lib/elksweb/logo-src.txt"
-install -m 644 "$app_root/share/license.txt" "$template/lib/elksweb/license.txt"
+install "$app_root/build/elksweb" "$template/bin/web"
+mkdir -p "$template/root"
+sh "$app_root/toolchain/stage-web-data.sh" "$template" web
 # Default image is the normal runtime. Fixtures are an explicit test-image option.
 # Remove only paths previously owned by this packager in its isolated template.
 rm -rf "$template/root/frog"
@@ -34,7 +28,7 @@ fi
 # Browser appliance needs the TCP client daemon, not FTP/telnet server processes.
 # Only this isolated rootfs template is changed; preserve upstream project images.
 sed -i 's/^netstart=.*/netstart=""/' "$template/etc/net.cfg"
-printf '%s\n' "${ELKSWEB_URL:-/lib/elksweb/welcome.htm}" > "$template/root/qaurl"
+printf '%s\n' "${ELKSWEB_URL:-/lib/web/welcome.htm}" > "$template/root/qaurl"
 printf '%s\n' "${ELKSWEB_PROXY:-}" > "$template/root/qaproxy"
 printf '%s\n' "${ELKSWEB_VIDEO:-}" > "$template/root/qavideo"
 # Drop any previous browser startup block before appending it again.
@@ -45,8 +39,8 @@ HTTP_PROXY=`cat /root/qaproxy`
 if test "$HTTP_PROXY" != ""; then export HTTP_PROXY; else unset HTTP_PROXY; fi
 url=`cat /root/qaurl`
 video=`cat /root/qavideo`
-if test "$video" != ""; then exec /bin/elksweb -video "$video" "$url"; fi
-exec /bin/elksweb "$url"
+if test "$video" != ""; then exec /bin/web -video "$video" "$url"; fi
+exec /bin/web "$url"
 RC
 cat > "$template/bootopts" <<'BOOT'
 ## ELKSWeb generic IBM PC test image

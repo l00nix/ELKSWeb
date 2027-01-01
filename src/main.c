@@ -1075,11 +1075,12 @@ static void key(int k) {
     return;
   }
   if (k == EW_CTRL('G')) {
+#define EW_WELCOME_PAGE EW_DATA_DIR "welcome.htm"
 #ifndef EW_HELP_PAGE
-#define EW_HELP_PAGE "/lib/web/keys.htm"
+#define EW_HELP_PAGE EW_DATA_DIR "keys.htm"
 #endif
     /* An incomplete installation must not replace the current document. */
-    if (access(EW_HELP_PAGE, R_OK)) message("Keyboard help missing: reinstall elksweb");
+    if (access(EW_HELP_PAGE, R_OK)) message("Keyboard help missing: reinstall " EW_PACKAGE);
     else load("file:" EW_HELP_PAGE, NULL, 1);
     return;
   }
@@ -1414,10 +1415,9 @@ int main(int argc, char **argv) {
     } else
       url = argv[i];
   }
-  if (!url && access("/lib/web/welcome.htm", R_OK) != 0) {
-    fputs(EW_APP_NAME ": no welcome page. Install shared assets with\n"
-          "  ept install elksweb\n"
-          "or supply a URL or local file.\n", stderr);
+  if (!url && access(EW_WELCOME_PAGE, R_OK) != 0) {
+    fputs(EW_APP_NAME ": missing " EW_WELCOME_PAGE ". Reinstall " EW_PACKAGE
+          " or supply a URL or local file.\n", stderr);
     return 1;
   }
   k=ew_platform_init(video_mode);
@@ -1426,7 +1426,7 @@ int main(int argc, char **argv) {
     ew_source_free();
     return k<0 ? 1 : 0;
   }
-  if (!url) url = "/lib/web/welcome.htm";
+  if (!url) url = EW_WELCOME_PAGE;
   signal(SIGINT, stopped);
   signal(SIGTERM, stopped);
   strcpy(ew_doc.title, EW_APP_NAME " " EW_VERSION);

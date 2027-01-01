@@ -1,5 +1,5 @@
 #!/bin/sh
-# Build both browser clients and shared data for ELKS buildext.sh.
+# Build both browser clients and their separate data for ELKS buildext.sh.
 set -eu
 
 TOPDIR=${ELKSWEB_ELKS:-${TOPDIR:-}}

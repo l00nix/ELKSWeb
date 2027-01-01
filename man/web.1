@@ -1,26 +1,17 @@
 .TH WEB 1
 .SH NAME
-web, webnx - graphical web browser for ELKS
+web - graphical web browser for the ELKS console
 .SH SYNOPSIS
-.nf
-web [-video mode] [-invert] [-noimages] [URL or file]
-webnx [-video nanox|pc98] [-invert] [-noimages] [URL or file]
-.fi
-.SH DESCRIPTION
-Both commands use the same browser engine and welcome page.
 .B web
-runs directly on the graphics console.
-.B webnx
-runs in a compatible Nano-X session.
-Start the configured Nano-X server first when using webnx.
-WebNX starts windowed; Ctrl-W toggles fullscreen.
-A window manager such as NXDSKTOP supplies window decorations.
-
+[-video mode] [-invert] [-noimages] [URL or file]
+.SH DESCRIPTION
+Run from a local graphics console. Without an address web opens
+/lib/web/welcome.htm. Press Enter at the selector for CGA.
 .SH OPTIONS
 .TP
 .B -video mode
-Direct console: cga, ega, vga, vga-mono, tandy or pcjr.
-Nano-X: nanox or pc98. Display support depends on hardware.
+Select cga, ega, vga, vga-mono, tandy or pcjr.
+The last two require kernel support and reserved video memory.
 .TP
 .B -invert
 Switch the initial colour theme.
@@ -48,21 +39,14 @@ Enter           Activate
 Arrows/PgUp/Dn  Scroll
 Esc             Cancel or exit
 .fi
-Ctrl-W selects the previous link in web; in webnx it toggles fullscreen.
-
-Mouse input depends on the console or Nano-X server.
+Ctrl-W also selects the previous link. On supported HP 200LX systems
+set ELKSWEB_COOKED_KEYS=1 if raw keyboard input fails.
 .SH NETWORK AND MEMORY
-Start networking before browsing HTTP sites.
-Use net start -d to start networking without FTP and Telnet.
-640 KB conventional RAM is a practical starting point. Close unused services
-while keeping ktcp active. From the local console, exec web or exec webnx
-avoids a waiting shell. Images may become placeholders when memory is scarce.
-See the offline help and online project documentation for hardware-specific
-details.
-.SH INSTALLATION
-ept install elksweb installs both commands and the shared pages.
+For HTTP, start networking first. From a local shell, net start -d
+starts networking without FTP and Telnet. Close unused services.
+Use exec web to release the waiting shell if memory is tight.
 .SH LIMITATIONS
-Plain HTTP and local files; GIF rendering; no HTTPS or JavaScript.
-Direct CGA/EGA are monochrome. Nano-X colour depends on the server.
+Plain HTTP, local files and GIFs. No HTTPS or JavaScript.
+Direct CGA and EGA are monochrome.
 .SH PROJECT
 https://github.com/l00nix/ELKSWeb
