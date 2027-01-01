@@ -5,19 +5,36 @@
   <img src="artwork/elksweb-wordmark-yellow-globe.png" alt="ELKSWeb logo" width="640">
 </p>
 
-# ELKSWeb 0.7.5dev8
+# ELKSWeb and WebNX
 
-An experimental graphical web browser for [ELKS Linux](https://github.com/ghaerr/elks), written in C with the native ELKS IA16 toolchain and targeting 8088-compatible machines.
+ELKSWeb is a graphical browser for [ELKS](https://github.com/ghaerr/elks) on 8086-class machines. It is written in C and uses the native ELKS IA16 toolchain. It was inspired by the [ELKS browser discussion](https://github.com/ghaerr/elks/discussions/2185) and [MicroWeb](https://github.com/jhhoward/MicroWeb).
 
-Inspired by [the ELKS graphical-browser discussion (#2185)](https://github.com/ghaerr/elks/discussions/2185) and [MicroWeb](https://github.com/jhhoward/MicroWeb). ELKSWeb is an original implementation.
+## Installing the browsers
 
-**New in 0.7.5dev8:** [PR #16](https://github.com/l00nix/ELKSWeb/pull/16) batches identical opaque GIF rows, and complex colour rows use bounded bitmap drawing on all Nano-X colour displays. [Issue #28](https://github.com/l00nix/ELKSWeb/issues/28) reduces the runtime package to one shared asset set. Use `web` for the direct browser and `man web` for both clients. [PR #26](https://github.com/l00nix/ELKSWeb/pull/26) retains the outgoing WebNX window until its replacement has painted to prevent a desktop flash on fullscreen exit.  Astrobleem's [placeholder border optimization](https://github.com/l00nix/ELKSWeb/pull/13) replaces individual pixel operations with up to four clipped spans. The WebNX startup, GIF and monochrome scrollbar improvements remain. [Candidate notes](docs/RELEASE-0.7.5dev.md) · [Memory measurements](docs/LOW-MEMORY.md). Use `ept update` then `ept install -n elksweb` from the [8088retro nightly catalogue](http://ept.8088retro.com/). General remains at 0.7.
+For normal use, run `ept install elksweb`. Stable EPT package 0.7.2 includes both browsers, which report version 0.7. Run `elksweb` on the console or `webnx` with a compatible Nano-X server.
 
-This is a development candidate; `ept install elksweb` still selects the published stable release. See the candidate's accompanying validation record and installation notes. [0.7](https://github.com/l00nix/ELKSWeb/releases/tag/v0.7) and [0.5](https://github.com/l00nix/ELKSWeb/releases/tag/v0.5) remain available for comparison. WebNX scrolling repaints cached content; the corrupting PPC screen-copy experiment remains excluded.
+## Separate nightly packages
 
-General IBM PC compatibility remains the goal.
+The [8088retro testing catalogue](http://ept.8088retro.com/nightly/index) splits the browsers starting with **0.7.5dev9**. Each has its own executable, welcome page with one logo, offline help and manual. The direct browser needs no Nano-X software. WebNX needs a compatible Nano-X server, but it runs without the console browser.
 
-## Shared welcome page in 0.6.2dev
+We maintain both browsers in this repository. They share the browser engine, receive common fixes together and use the same version number. We build and publish both packages in parallel. Display-specific changes stay with the affected browser.
+
+To test, set `REPO=http://ept.8088retro.com` in `/etc/ept.cfg` and check `ept list -n` for **both** dev9 packages. Choose one package or install both with `ept install -n elksweb webnx`.
+
+| Browser | Install for testing | Run | Manual | Welcome page |
+| --- | --- | --- | --- | --- |
+| Direct graphics | `ept install -n elksweb` | `web` | `man web` | `/lib/web/welcome.htm` |
+| Nano-X | `ept install -n webnx` | `webnx` | `man webnx` | `/lib/webnx/welcome.htm` |
+
+**Upgrading from a combined package?** Back up any customized files and close both browsers. The direct package no longer includes WebNX. Updating the old nightly alone removes its bundled `webnx`. To keep both, explicitly install `elksweb` first and `webnx` second in the same command shown above. For WebNX alone, remove the old combined `elksweb` package first. Avoid mixing an older combined package with the split packages because they own some of the same paths. To return to stable from the pair, run `ept remove webnx` followed by `ept install elksweb`.
+
+The direct nightly saves about 108 KiB of file data compared with the combined dev8 package. Installing both adds about 4 KiB over dev8 so each can keep working when the other is removed. Press Ctrl-G for offline help. [Split source and test notes](https://github.com/l00nix/ELKSWeb/blob/codex/split-browser-packages/docs/SPLIT.md) · [Memory measurements](docs/LOW-MEMORY.md).
+
+## Earlier combined builds
+
+**0.7.5dev8** [PR #16](https://github.com/l00nix/ELKSWeb/pull/16) batches identical opaque GIF rows, and complex colour rows use bounded bitmap drawing on all Nano-X colour displays. [Issue #28](https://github.com/l00nix/ELKSWeb/issues/28) reduces the runtime package to one shared asset set. In dev8, `man web` covered both clients. [PR #26](https://github.com/l00nix/ELKSWeb/pull/26) retains the outgoing WebNX window until its replacement has painted to prevent a desktop flash on fullscreen exit.  Astrobleem's [placeholder border optimization](https://github.com/l00nix/ELKSWeb/pull/13) replaces individual pixel operations with up to four clipped spans. The WebNX startup, GIF and monochrome scrollbar improvements remain. [Candidate notes](docs/RELEASE-0.7.5dev.md) · [Memory measurements](docs/LOW-MEMORY.md).
+
+### Shared welcome page in 0.6.2dev
 
 The [0.6.2dev shared-page update](https://github.com/l00nix/ELKSWeb/tree/dev/0.6-nanox) combines `elksweb` and `webnx` in one EPT package. Both open `/lib/web/welcome.htm`, showing both logos, common controls and the direct-console/Nano-X launch options, following [ghaerr's suggestion](https://github.com/l00nix/ELKSWeb/pull/5#issuecomment-7112604032). Thanks to [astrobleem](https://github.com/astrobleem) for the colour support, Nano-X contribution and WebNX artwork. Release 0.7 is available in the general catalogue.
 
@@ -187,7 +204,7 @@ web [-video cga|ega|vga|vga-mono|tandy|pcjr] [-invert] [-noimages] [http://URL o
 
 Without `-video`, ELKSWeb displays a text-console selector before entering graphics. Choose 1, 2, 3 or 5 (VGA monochrome) and press Enter; Enter alone selects CGA, and Q followed by Enter quits. Only detected modes are listed. `-video cga`, `-video ega` or `-video vga` bypasses the selector; unsupported modes fail without changing graphics or console settings.
 
-When the kernel confirms a Tandy or PCjr video reservation the selector also lists `4`, the 320×200 16-colour mode, and Enter alone selects it. `-video tandy` and `-video pcjr` are the same mode. The shared welcome page links to `/lib/web/color.htm` for colour demonstrations. Colour images are stored at four bits per pixel, reduced while decoding to fit 616 pixels on VGA or 304 pixels on Tandy/PCjr, with a 200-row storage limit. Decoded pixel buffers are capped at 80 KB per page; transparency masks, compressed input and decoder working memory are additional. Images are retried at lower resolutions when memory is short, but can still become placeholders if all attempts fail.
+When the kernel confirms a Tandy or PCjr video reservation the selector also lists `4`, the 320×200 16-colour mode, and Enter alone selects it. `-video tandy` and `-video pcjr` are the same mode. The console welcome page links to `/lib/web/color.htm` for colour demonstrations. Colour images are stored at four bits per pixel, reduced while decoding to fit 616 pixels on VGA or 304 pixels on Tandy/PCjr, with a 200-row storage limit. Decoded pixel buffers are capped at 80 KB per page; transparency masks, compressed input and decoder working memory are additional. Images are retried at lower resolutions when memory is short, but can still become placeholders if all attempts fail.
 
 Keyboard notes for these machines: the PCjr kernel reads keys through the BIOS, so ELKSWeb uses translated keys there automatically. On a Tandy the original 90-key keyboard's arrow and Home scan codes are accepted as well as the XT ones; set `ELKSWEB_KEYBOARD=xt` to disable that, or `ELKSWEB_KEYBOARD=tandy` to force it.
 
@@ -197,11 +214,11 @@ This colour mode is experimental. The supplied implementation was exercised in 8
 
 ## How to install a release
 
-Download the [0.7 runtime package](https://github.com/l00nix/ELKSWeb/releases/tag/v0.7) on a modern computer, verify its checksum, and transfer it to an existing ELKS installation. Copy the archive’s `bin/` and `lib/` contents to `/bin/` and `/lib/`, preserving executable permissions. Both browsers use `/lib/web/welcome.htm`. The executable is always named `elksweb`. Keep the included notices and corresponding-source archive available.
+Download the [0.7 runtime package](https://github.com/l00nix/ELKSWeb/releases/tag/v0.7) on a modern computer, verify its checksum, and transfer it to an existing ELKS installation. Copy the archive’s `bin/` and `lib/` contents to `/bin/` and `/lib/`, preserving executable permissions. Both browsers use `/lib/web/welcome.htm`. The direct executable in 0.7 is named `elksweb`. Keep the included notices and corresponding-source archive available.
 
 ```sh
-chmod 755 /bin/web
-web --version
+chmod 755 /bin/elksweb
+elksweb --version
 elksweb
 ```
 
@@ -219,12 +236,11 @@ Both open `/lib/web/welcome.htm`, with common instructions and both logos.
 For a fresh install with `REPO=http://ept.8088retro.com` in `/etc/ept.cfg` (no `/local` suffix):
 
 ```sh
-ept install -n elksweb
+ept install elksweb
 webnx
 ```
 
-**Previously installed `webnx`, `webdata` or `elksnx` packages must be removed
-before installing the combined package.** See the [migration guide](docs/NANOX-EXPERIMENT.md#install-and-migrate).
+**When returning to the combined stable package**, remove any separate `webnx`, `webdata` or `elksnx` packages first. See the [migration guide](docs/NANOX-EXPERIMENT.md#install-and-migrate).
 The Nano-X client uses `GrOpen` and `GrClose`; its library can start an installed
 server, and the server controls shutdown and console restoration. The server
 is not included. [PC-9801RX startup, browsing and closing passed a reported
@@ -233,7 +249,7 @@ broader console testing continues. Takahiro confirmed the first-load image fix i
 
 ## Low-memory systems
 
-For network-only startup, use `net start -d` in ELKS. See the offline guide at `/lib/web/memory.htm`. See the [opt-in profile and measurements](docs/LOW-MEMORY.md); these are system configuration improvements, not a smaller browser engine.
+For network-only startup, use `net start -d` in ELKS. Open the low-memory guide from either welcome page. See the [opt-in profile and measurements](docs/LOW-MEMORY.md); these are system configuration improvements, not a smaller browser engine.
 
 On memory-constrained systems, ELKSWeb may fail to start or display GIF images. Available memory depends on the ELKS configuration and running services; a GIF can fail even when its compressed file is small.
 
@@ -267,4 +283,4 @@ Original browser code is GPL-2.0-or-later; see [COPYING](COPYING). Independently
 
 ## Installed manuals
 
-For dev8, use `man web` for both browsers (or `more /lib/man1/web.1` on smaller images). Stable 0.7 uses `elksweb` and `man elksweb`. The in-browser HTML help is still available with Ctrl-G.
+For split nightlies, use `man web` or `man webnx`. On smaller images, read the matching file in `/lib/man1` with `more`. Stable 0.7 uses `elksweb` and `man elksweb`. The in-browser HTML help is still available with Ctrl-G.
