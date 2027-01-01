@@ -19,7 +19,7 @@ The [8088retro testing catalogue](http://ept.8088retro.com/nightly/index) splits
 
 We maintain both browsers in this repository. They share the browser engine, receive common fixes together and use the same version number. We build and publish both packages in parallel. Display-specific changes stay with the affected browser.
 
-To test, set `REPO=http://ept.8088retro.com` in `/etc/ept.cfg` and run `ept list -n`. Look for **0.7.5dev10** beside both `elksweb` and `webnx`. Choose one package or install both with `ept install -n elksweb webnx`.
+To test, set `REPO=http://ept.8088retro.com` in `/etc/ept.cfg` and run `ept list -n`. Look for **0.7.5dev12** beside both `elksweb` and `webnx`. Choose one package or install both with `ept install -n elksweb webnx`.
 
 | Browser | Install for testing | Run | Manual | Welcome page |
 | --- | --- | --- | --- | --- |
@@ -28,21 +28,40 @@ To test, set `REPO=http://ept.8088retro.com` in `/etc/ept.cfg` and run `ept list
 
 **Upgrading from a combined package?** Back up any customized files and close both browsers. The direct package no longer includes WebNX. Updating the old nightly alone removes its bundled `webnx`. To keep both, explicitly install `elksweb` first and `webnx` second in the same command shown above. For WebNX alone, remove the old combined `elksweb` package first. Avoid mixing an older combined package with the split packages because they own some of the same paths. To return to stable from the pair, run `ept remove webnx` followed by `ept install elksweb`.
 
-Installing only the `elksweb` package in dev10 saves about 106 KiB compared with the combined dev8 package. Installing both adds about 6 KiB over dev8 because each browser has its own files. Press Ctrl-G for offline help. [Split source and test notes](https://github.com/l00nix/ELKSWeb/blob/codex/split-browser-packages/docs/SPLIT.md) · [Memory measurements](docs/LOW-MEMORY.md).
+Installing just `elksweb` in dev12 saves about 113 KiB of file data compared with the combined dev8 package. The two dev12 packages together contain 230,308 bytes, close to dev8’s 230,770 bytes. Press Ctrl-G for offline help. [Split source and test notes](https://github.com/l00nix/ELKSWeb/blob/codex/split-browser-packages/docs/SPLIT.md) · [Memory measurements](docs/LOW-MEMORY.md).
 
-## EGA colour in 0.7.5dev10
+## Automatic welcome logo in 0.7.5dev12
 
-The direct browser now displays **16 colours at 640×350** on a colour EGA adapter with at least 128 KiB of video RAM. It draws text, links and GIFs in colour without Nano-X. WebNX continues to use the display mode provided by its Nano-X server.
+Run `web -video auto` to detect the adapter and open the welcome page. To try colour EGA explicitly, run `web -video ega`. The direct browser supports **16 colours at 640×350** on a colour EGA adapter with at least 128 KiB of video RAM. Choose **Colour demo** on the welcome page to check all 16 colours.
 
-The welcome logo is black and white. To check the full palette, open **Colour demo** from the welcome page or run this command on the ELKS console.
+Starting in dev11, `web` loads just one logo based on the active video mode.
 
-```sh
-web -video ega /lib/web/color.htm
-```
+| Video mode | Welcome logo |
+| --- | --- |
+| EGA, VGA, Tandy or PCjr colour | Blue and gold |
+| CGA, `ega-mono` or `vga-mono` | Black and white |
 
-Use `web -video auto` to select a detected adapter, or `web -video ega-mono` to save image memory. CGA remains monochrome. We verified direct EGA colour in [MartyPC](https://github.com/dbalsom/martypc) and tested both dev10 browsers on a physical Amstrad PPC using CGA.
+Dev10 already supported colour EGA, but its welcome page always used the monochrome logo. Dev11 introduced the colour logo on the welcome page and scaled it down at runtime. **Dev12 stores the colour GIF at its displayed size of 160×54**. The file shrank from 7,316 to 946 bytes and its decoded pixels use 4,320 instead of 15,352 bytes. The displayed logo matched dev11 pixel for pixel on EGA and VGA.
+
+WebNX uses its own logo and the display mode provided by the Nano-X server. We tested both dev12 browsers on a physical Amstrad PPC using CGA.
 
 ## Page loading speed
+
+### Direct browser welcome page, dev10 to dev12
+
+With the smaller GIF, `web` finished drawing the colour welcome page **about 15 seconds sooner than dev11** and **about five seconds sooner than dev10** on EGA and VGA. CGA still loads the same monochrome GIF.
+
+| Display | dev10 | dev11 | dev12 | Time saved vs dev10 | Time saved vs dev11 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| CGA | 21.4 s | 21.4 s | 21.3 s | Within 1 s | Within 1 s |
+| EGA | 32.1 s | 41.6 s | **26.8 s** | 5.3 s (16.5%) | 14.8 s (35.6%) |
+| VGA | 33.1 s | 42.6 s | **27.7 s** | 5.4 s (16.4%) | 14.9 s (34.9%) |
+
+We averaged two fresh boots per build and display in [MartyPC](https://github.com/dbalsom/martypc) emulating an IBM XT 5160 with ELKS 0.9.2. We timed each build’s local welcome page from the completed address in the toolbar to the first frame matching the finished page. We sampled about once a second, with networking disabled and boot time excluded. In dev12 the first body line was readable after 4.8 seconds on CGA, 7.7 on EGA and 8.6 on VGA.
+
+These results cover the direct browser’s welcome page only. The GIF decoder and WebNX artwork stayed the same in dev12.
+
+### Both browsers across the package split, dev8 to dev10
 
 On the same local page with two GIFs, dev10 cut loading time by **33% for `web`** and **25% for `webnx`** compared with dev8. The first split build (dev9) retained dev8’s GIF optimisations. Both browsers now decode solid areas and scale half-width images faster. On the first page, `web` displays text while images load. WebNX waits for the images to limit redraws.
 
@@ -146,7 +165,7 @@ The C++, networking, graphics-dependency and memory concerns raised in [the ELKS
 
 - An ELKS system with graphics-capable console interfaces and a working native network stack.
 - 8088-compatible processor target. Earlier candidates were exercised in 86Box with an Intel 8088 at 4.77 MHz and 640 KB RAM. The owner confirms the exact 0.1 executable runs on the standard HP 200LX and DS HP 200LX, with smoother scrolling reported on the standard HP. Installation identities were verified separately from those owner graphics reports. Exact-0.1 86Box welcome, scrolling and a normal-shell exit passed; an earlier cold-boot exit anomaly remains unresolved. See the release notes.
-- CGA 640×200 monochrome, colour EGA 640×350 with at least 128 KiB of video RAM, or VGA 640×480. In dev10, `web` defaults to 16 colours when you select EGA or VGA. Both adapters also support monochrome. [WebNX can use a colour EGA Nano-X server](#amstrad-ppc-512--ati-ega-wonder-800--webnx). Mode selection and console restoration are exercised in QEMU and Windows 86Box; 0.1-specific results are recorded in the release notes. [CGA capture](docs/screenshots/frogfind-build004-cga-86box.png) · [EGA capture](docs/screenshots/frogfind-build004-ega-86box.png) · [VGA capture](docs/screenshots/frogfind-build004-vga-86box.png).
+- CGA 640×200 monochrome, colour EGA 640×350 with at least 128 KiB of video RAM, or VGA 640×480. Since dev10, `web` defaults to 16 colours when you select EGA or VGA. Both adapters also support monochrome. [WebNX can use a colour EGA Nano-X server](#amstrad-ppc-512--ati-ega-wonder-800--webnx). Mode selection and console restoration are exercised in QEMU and Windows 86Box; 0.1-specific results are recorded in the release notes. [CGA capture](docs/screenshots/frogfind-build004-cga-86box.png) · [EGA capture](docs/screenshots/frogfind-build004-ega-86box.png) · [VGA capture](docs/screenshots/frogfind-build004-vga-86box.png).
 - Tandy 1000 or expanded PCjr built-in video at 320×200 in 16 colours, on an ELKS kernel that reserves the video memory at boot: the Tandy branch with `tandyvideo=1` in `/bootopts`, or the matched PCjr kernel and bootloader. ELKSWeb asks the kernel (`MEM_GETTANDY`/`MEM_GETPCJR` on `/dev/kmem`) and offers the mode only when the reservation is confirmed. The kernel must also have medium-model executables enabled (`CONFIG_EXEC_MMODEL`, on in the stock configurations).
 - A writable `/tmp` for page caching.
 - Keyboard navigation and serial-mouse input; 0.3-dev1 mouse movement and clicking passed user checks on the PPC 512 and HP 200LX DS. PS/2 coverage remains limited.
@@ -222,7 +241,7 @@ These navigation shortcuts apply to normal page browsing. In an address or text 
 
 ## Command-line options
 
-The **0.7.5dev10 nightlies** accept the following options.
+The **0.7.5dev12 nightlies** accept the following options.
 
 ```text
 web [-video auto|cga|ega|ega-mono|vga|vga-mono|tandy|pcjr] [-invert] [-noimages] [URL or file]
