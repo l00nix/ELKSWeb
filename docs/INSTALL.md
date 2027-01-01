@@ -1,3 +1,5 @@
+> For the split nightly packages, see [installation and migration](../README.md#separate-nightly-packages).
+>
 > For **release 0.7**, use the [release installation instructions](RELEASE-0.7.md#install)
 > and [combined-package migration guide](NANOX-EXPERIMENT.md#install-and-migrate).
 > Install with `ept install elksweb`. Both browsers and shared `/lib/web/` assets

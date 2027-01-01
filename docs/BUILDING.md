@@ -1,13 +1,9 @@
-# Combined nightly 0.6.2dev
+# Building the split browsers
 
-The direct builder produces `build/elksweb`; the optional Nano-X builder
-produces `build/nanox/webnx`. Both use the 0.6.2dev version string.
-Run `sh toolchain/stage-web-data.sh DESTINATION_ROOT` to stage the shared
-pages, images and compatibility paths. Both clients default to
-`/lib/web/welcome.htm`; only `share/welcome.htm` is maintained as the welcome
-source. The EPT nightly owns both executables and all assets as `elksweb`.
-See [installation and migration](NANOX-EXPERIMENT.md). The older packagers
-below describe historical packages, not the combined current EPT layout.
+Set `ELKSWEB_ELKS` to a prepared ELKS tree and `MWDIR` to the Microwindows source
+used for your Nano-X server. The [split build instructions](SPLIT.md#packaging-both-clients)
+produce independent runtime roots from one source revision. The earlier release
+procedures below are historical.
 
 # Building 0.6dev1
 
