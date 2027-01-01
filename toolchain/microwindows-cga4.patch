@@ -1,0 +1,246 @@
+diff --git a/src/Makefile.elks b/src/Makefile.elks
+index 047204e..f09ff73 100644
+--- a/src/Makefile.elks
++++ b/src/Makefile.elks
+@@ -54,6 +54,7 @@ DRIVERS += drivers/mou_ser.o drivers/kbd_tty.o
+ DRIVERS += drivers/vgaplan4_asm.o
+ 
+ ifeq ($(SCREEN_CGA), y)
++CFLAGS += -DELKS_CGA4=1
+ CFLAGS += -DUSE_SMALL_CURSOR=1
+ DRIVERS += drivers/scr_cga.o drivers/vgaplan4_cga.o drivers/vgaplan4_mem.o
+ #DRIVERS += drivers/ramfont.o
+diff --git a/src/drivers/scr_cga.c b/src/drivers/scr_cga.c
+index 1f799e6..1c65a7b 100644
+--- a/src/drivers/scr_cga.c
++++ b/src/drivers/scr_cga.c
+@@ -1,6 +1,6 @@
+ /*
+  * CGA Screen Driver for ELKS
+- * 	For CGA, 2 color, 640x200 resolution
++ * 	CGA 640x200 monochrome or MODE=CGA4 320x200 colour
+  * 	This driver uses bios for graphical setting.
+  *
+  *      This driver is created and modifed, based on EGA/VGA driver.
+@@ -15,6 +15,7 @@
+ #include <linuxmt/ntty.h>
+ #include <stdio.h>
+ #include <stdlib.h>
++#include <string.h>
+ #include "device.h"
+ #include "vgaplan4.h"
+ #include "genmem.h"
+@@ -50,6 +51,18 @@ SCREENDEVICE	scrdev = {
+         NULL,                   /* PreSelect*/
+ };
+ 
++/* BIOS mode 4, high intensity palette 1. */
++MWPALENTRY mwstdpal2[4] = {
++    RGBDEF(0,0,0), RGBDEF(85,255,255), RGBDEF(255,85,255), RGBDEF(255,255,255)
++};
++
++/* Palette 0 with blue background. The fifth logical colour is a
++ * screen-aligned blue/yellow checkerboard, still two physical bits. */
++MWPALENTRY cga_gray[5] = {
++    RGBDEF(0,0,170), RGBDEF(85,255,85), RGBDEF(255,85,85),
++    RGBDEF(255,255,85), RGBDEF(85,85,85)
++};
++
+ /* operating mode*/
+ static MWBOOL MONOMODE = FALSE;	/* monochrome mode*/
+ 
+@@ -61,21 +74,31 @@ static PSD
+ CGA_open(PSD psd)
+ {
+ 	extern PSUBDRIVER cgaplan4[4];
++    const char *mode = getenv("MODE");
++    int gray = mode && !strcmp(mode, "CGA4-GRAY");
++    int cga4 = gray || (mode && !strcmp(mode, "CGA4"));
+ 
+ 	/* setup operating mode from environment variable*/
+ 	if(getenv("MONOMODE"))
+ 		MONOMODE = TRUE;
+ 	else MONOMODE = FALSE;
+ 
+-	int10(FNGR640x200, 0);
++	int10(cga4 ? 4 : FNGR640x200, 0);
++    if (cga4) {
++        int10(0x0b00, gray ? 0x0100 : 0x0101);
++        if (gray) int10(0x0b00, 0x11);
++    }
+ 
+ 	/* init driver variables depending on cga mode*/
+-	psd->xres = psd->xvirtres = 640;
++	psd->xres = psd->xvirtres = cga4 ? 320 : 640;
+ 	psd->yres = psd->yvirtres = 200;
+ 	psd->planes = 1;
+ 	psd->pixtype = MWPF_PALETTE;
+ 	psd->flags = PSF_SCREEN;
+-	if (MONOMODE) {
++	if (cga4) {
++        psd->bpp = gray ? 4 : 2;
++        psd->ncolors = gray ? 5 : 4;
++    } else if (MONOMODE) {
+ 		psd->bpp = 1;
+ 		psd->ncolors = 2;
+ 	} else {
+@@ -111,7 +134,7 @@ CGA_getscreeninfo(PSD psd, PMWSCREENINFO psi)
+ 	psi->fonts = NUMBER_FONTS;
+ 
+ 	/* 640x200 */
+-	psi->xdpcm = 27;	/* assumes screen width of 24 cm*/
++	psi->xdpcm = psd->xres == 320 ? 13 : 27;	/* assumes screen width of 24 cm*/
+ 	psi->ydpcm = 11;	/* assumes screen height of 18 cm*/
+ }
+ 
+diff --git a/src/drivers/vgaplan4_cga.c b/src/drivers/vgaplan4_cga.c
+index 29d3ba2..0816f4d 100644
+--- a/src/drivers/vgaplan4_cga.c
++++ b/src/drivers/vgaplan4_cga.c
+@@ -15,6 +15,7 @@
+ 
+ /*#define NDEBUG*/
+ #include <assert.h>
++#include <stddef.h>
+ #include "device.h"
+ #include "vgaplan4.h"
+ #include "fb.h"
+@@ -44,6 +45,28 @@ cga_init(PSD psd)
+ 	return 1;
+ }
+ 
++/* Mode 4 uses the same pair of 8K banks as mode 6. The leftmost
++ * pixel occupies bits 7..6. Match the inclusive ends of the mono driver. */
++static FARADDR cga4_addr(MWCOORD x, MWCOORD y)
++{
++    return screenbase_table[y & 1] + (y >> 1) * BYTESPERLINE + (x >> 2);
++}
++
++static unsigned cga4_fill(unsigned c, unsigned y)
++{
++    if (c == 4) return (y & 1) ? 0xcc : 0x33;
++    return (c & 3) * 0x55;
++}
++
++static void cga4_put(FARADDR p, unsigned x, unsigned fill)
++{
++    unsigned shift = (3 - (x & 3)) << 1;
++    unsigned old = GETBYTE_FP(p);
++    unsigned bits = fill & (3U << shift);
++    PUTBYTE_FP(p, gr_mode == MWROP_XOR ? old ^ bits :
++               (old & ~(3U << shift)) | bits);
++}
++
+ /* draw a pixel at x,y of color c*/
+ void
+ cga_drawpixel(PSD psd, MWCOORD x,  MWCOORD y, MWPIXELVAL c)
+@@ -54,6 +77,11 @@ cga_drawpixel(PSD psd, MWCOORD x,  MWCOORD y, MWPIXELVAL c)
+ 	assert (c < psd->ncolors);
+ 
+ 	DRAWON;
++    if (psd->xres == 320) {
++        cga4_put(cga4_addr(x,y), x, cga4_fill(c,y));
++        DRAWOFF;
++        return;
++    }
+ 	/*if (y < psd->yres) {*/
+ 		dst = screenbase_table[y&1] + x / 8 + y / 2 * BYTESPERLINE;
+ 		if(gr_mode == MWROP_XOR) {
+@@ -77,6 +105,11 @@ cga_readpixel(PSD psd, MWCOORD x, MWCOORD y)
+ 	assert (y >= 0 && y < psd->yres);
+ 
+ 	DRAWON;
++    if (psd->xres == 320) {
++        c = (GETBYTE_FP(cga4_addr(x,y)) >> ((3 - (x & 3)) << 1)) & 3;
++        DRAWOFF;
++        return c;
++    }
+ 	src = screenbase_table[y&1] + x / 8 + y / 2 * BYTESPERLINE;
+ 	if(GETBYTE_FP(src) & mask[x&7])
+ 		c = 1;
+@@ -99,6 +132,22 @@ cga_drawhorzline(PSD psd,  MWCOORD x1,  MWCOORD x2,  MWCOORD y,
+ 	assert (c < psd->ncolors);
+ 
+ 	DRAWON;
++    if (psd->xres == 320) {
++        unsigned fill = cga4_fill(c,y);
++        while (x1 <= x2 && (x1 & 3)) {
++            cga4_put(cga4_addr(x1,y), x1, fill);
++            ++x1;
++        }
++        dst = cga4_addr(x1,y);
++        while (x1 + 3 <= x2) {
++            PUTBYTE_FP(dst, gr_mode == MWROP_XOR ? GETBYTE_FP(dst) ^ fill : fill);
++            ++dst;
++            x1 += 4;
++        }
++        while (x1 <= x2) cga4_put(dst, x1++, fill);
++        DRAWOFF;
++        return;
++    }
+ 	/*if (y < psd->yres) {*/
+ 		/* OR/AND mode is not supported for CGA for now */
+ 		if(gr_mode == MWROP_COPY) {
+@@ -187,6 +236,11 @@ cga_drawvertline(PSD psd, MWCOORD x,  MWCOORD y1,  MWCOORD y2, MWPIXELVAL c)
+ 	assert (c < psd->ncolors);
+ 
+ 	DRAWON;
++    if (psd->xres == 320) {
++        for (; y <= y2; ++y) cga4_put(cga4_addr(x,y), x, cga4_fill(c,y));
++        DRAWOFF;
++        return;
++    }
+ 	if(gr_mode == MWROP_XOR) {
+ 		while (y <= y2 /*&& y < psd->yres*/) {
+ 			dst = screenbase_table[y&1] + x / 8 + y / 2 * BYTESPERLINE;
+diff --git a/src/engine/devopen.c b/src/engine/devopen.c
+index 2a6202c..eb56e97 100644
+--- a/src/engine/devopen.c
++++ b/src/engine/devopen.c
+@@ -16,8 +16,10 @@
+ 
+ #if MSDOS | ELKS
+ #define NOSTDPAL8
++#ifndef ELKS_CGA4
+ #define NOSTDPAL2
+ #endif
++#endif
+ 
+ /*
+  * The following define can change depending on the window manager
+@@ -81,7 +83,14 @@ GdOpenScreenExt(MWBOOL clearflag)
+ #endif
+ 
+ #if !defined(NOSTDPAL2) /* don't require stdpal2 if not needed */
+-	case 4:		/* 2bpp*/
++#ifdef ELKS_CGA4
++    case 5: {
++        extern MWPALENTRY cga_gray[5];
++        stdpal = cga_gray;
++        break;
++    }
++#endif
++    case 4:     /* 2bpp*/
+ 	{
+ 		extern MWPALENTRY	mwstdpal2[4];
+ 		stdpal = mwstdpal2;
+@@ -386,7 +395,18 @@ GdFindColor(PSD psd, MWCOLORVAL c)
+ 		return c & 1;
+ 
+ #if MW_FEATURE_PALETTE
+-	/* search palette for closest match*/
++#ifdef ELKS_CGA4
++    /* The desktop uses nearby greys for its caption and lettering.
++     * Reserve the checkerboard for an explicit grey request. */
++    if (psd->xres == 320 && (psd->ncolors == 4 || psd->ncolors == 5)) {
++        if (REDVALUE(c) == GREENVALUE(c) && GREENVALUE(c) == BLUEVALUE(c)) {
++            if (psd->ncolors == 5 && REDVALUE(c) == 85) return 4;
++            return REDVALUE(c) < 150 ? 0 : 3;
++        }
++        return GdFindNearestColor(gr_palette, 4, c);
++    }
++#endif
++    /* search palette for closest match*/
+ 	return GdFindNearestColor(gr_palette, (int)psd->ncolors, c);
+ #else
+ 	return 0;

@@ -12,7 +12,7 @@ static unsigned count, next, polls;
 static GR_WINDOW_ID active, previous, painted;
 static GR_WM_PROPS props;
 static int last_width, last_height, deny_create;
-static int ega, queried, frame_ready, bitmap_count, map_calls, destroy_calls, gc_ready;
+static int cga_colors, ega, queried, frame_ready, bitmap_count, map_calls, destroy_calls, gc_ready;
 static unsigned char bitmap_pixels[16];
 
 int GrOpen(void) { return 0; }
@@ -20,9 +20,9 @@ void GrClose(void) {}
 void GrGetScreenInfo(GR_SCREEN_INFO *info)
 {
     memset(info, 0, sizeof(*info));
-    info->cols = 640;
-    info->rows = ega ? 350 : 480;
-    info->ncolors = 16;
+    info->cols = cga_colors ? 320 : 640;
+    info->rows = cga_colors ? 200 : ega ? 350 : 480;
+    info->ncolors = cga_colors ? cga_colors : 16;
     info->pixtype = MWPF_PALETTE;
 }
 GR_GC_ID GrNewGC(void) { return 1; }
@@ -297,6 +297,27 @@ int main(void)
         for (i = 2; i < 8; ++i)
             assert(bitmap_pixels[1+i] == (i & 1 ? 7 : 0));
     }
+    ew_platform_shutdown();
+    cga_colors = 4;
+    assert(!ew_platform_init(NULL) && ew_color == EW_COLOR_CGA4);
+    assert(ew_screen_width == 240 && ew_screen_height == 150);
+    ew_pixel(0, 0, EW_BLUE);
+    assert(ink == GR_RGB(255,85,255));
+    ew_pixel(0, 0, EW_YELLOW);
+    assert(ink == GR_RGB(85,255,255));
+    ew_platform_shutdown();
+    cga_colors = 5;
+    assert(!ew_platform_init(NULL) && ew_color == EW_COLOR_CGA_GRAY);
+    ew_pixel(0, 0, EW_BLUE);
+    assert(ink == GR_RGB(0,0,170));
+    ew_pixel(0, 0, EW_WHITE);
+    assert(ink == GR_RGB(85,85,85));
+    ew_pixel(0, 0, EW_YELLOW);
+    assert(ink == GR_RGB(255,255,85));
+    ew_platform_shutdown();
+    cga_colors = 2;
+    assert(!ew_platform_init(NULL) && !ew_color);
+    ew_platform_shutdown();
     puts("Nano-X event tests passed");
     return 0;
 }

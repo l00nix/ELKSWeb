@@ -74,7 +74,12 @@ static void set_palette(void) {
   unsigned i, light;
   for (i = 0; i < R_COUNT; i++)
     pal[i] = ew_color ? themes[inverse][i] : (0xdabeU >> i) & 1 ? fg() : bg();
-  if (ew_color == EW_COLOR_CGA_GRAY) {
+  if (ew_color == EW_COLOR_CGA4) {
+    pal[R_TITLE] = EW_CYAN;
+    pal[R_TITLE_TEXT] = EW_BLACK;
+  } else if (ew_color == EW_COLOR_CGA_GRAY) {
+    /* Keep reading surfaces solid. White GIF pixels still use the dither. */
+    if (!inverse) pal[R_PAGE] = EW_YELLOW;
     pal[R_TITLE_TEXT] = pal[R_FIELD] = pal[R_FACE] = pal[R_BAR] = EW_YELLOW;
     pal[R_FIELD_TEXT] = pal[R_FACE_TEXT] = pal[R_BAR_TEXT] = EW_BLUE;
     pal[R_FRAME] = pal[R_FIELD_MARK] = EW_BLUE;

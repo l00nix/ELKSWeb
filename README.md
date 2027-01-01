@@ -119,7 +119,7 @@ The C++, networking, graphics-dependency and memory concerns raised in [the ELKS
 
 - An ELKS system with graphics-capable console interfaces and a working native network stack.
 - 8088-compatible processor target. Earlier candidates were exercised in 86Box with an Intel 8088 at 4.77 MHz and 640 KB RAM. The owner confirms the exact 0.1 executable runs on the standard HP 200LX and DS HP 200LX, with smoother scrolling reported on the standard HP. Installation identities were verified separately from those owner graphics reports. Exact-0.1 86Box welcome, scrolling and a normal-shell exit passed; an earlier cold-boot exit anomaly remains unresolved. See the release notes.
-- CGA 640×200, color EGA with at least 128 KB video RAM at 640×350, or VGA at 640×480. CGA is monochrome. From 0.7.5dev10 direct EGA supports 16 colours and `-video ega-mono`. [WebNX can use a colour EGA Nano-X server](#amstrad-ppc-512--ati-ega-wonder-800--webnx). VGA uses 16 colours by default, with `-video vga-mono` retaining monochrome output. Mode selection and console restoration are exercised in QEMU and Windows 86Box; 0.1-specific results are recorded in the release notes. [CGA capture](docs/screenshots/frogfind-build004-cga-86box.png) · [EGA capture](docs/screenshots/frogfind-build004-ega-86box.png) · [VGA capture](docs/screenshots/frogfind-build004-vga-86box.png).
+- CGA 640×200, color EGA with at least 128 KB video RAM at 640×350, or VGA at 640×480. CGA defaults to monochrome. In 0.7.5dev14, choose 320×200 for four-colour CGA. From 0.7.5dev10 direct EGA supports 16 colours and `-video ega-mono`. [WebNX can use a colour EGA Nano-X server](#amstrad-ppc-512--ati-ega-wonder-800--webnx). VGA uses 16 colours by default, with `-video vga-mono` retaining monochrome output. Mode selection and console restoration are exercised in QEMU and Windows 86Box; 0.1-specific results are recorded in the release notes. [CGA capture](docs/screenshots/frogfind-build004-cga-86box.png) · [EGA capture](docs/screenshots/frogfind-build004-ega-86box.png) · [VGA capture](docs/screenshots/frogfind-build004-vga-86box.png).
 - Tandy 1000 or expanded PCjr built-in video at 320×200 in 16 colours, on an ELKS kernel that reserves the video memory at boot: the Tandy branch with `tandyvideo=1` in `/bootopts`, or the matched PCjr kernel and bootloader. ELKSWeb asks the kernel (`MEM_GETTANDY`/`MEM_GETPCJR` on `/dev/kmem`) and offers the mode only when the reservation is confirmed. The kernel must also have medium-model executables enabled (`CONFIG_EXEC_MMODEL`, on in the stock configurations).
 - A writable `/tmp` for page caching.
 - Keyboard navigation and serial-mouse input; 0.3-dev1 mouse movement and clicking passed user checks on the PPC 512 and HP 200LX DS. PS/2 coverage remains limited.
@@ -198,12 +198,22 @@ These navigation shortcuts apply to normal page browsing. In an address or text 
 ## Command-line options
 
 ```text
-web [-video auto|cga|ega|ega-mono|vga|vga-mono|tandy|pcjr] [-invert] [-noimages] [http://URL or local-file]
+web [-video auto|cga|cga4|cga4-gray|ega|ega-mono|vga|vga-mono|tandy|pcjr] [-invert] [-noimages] [http://URL or local-file]
 ```
 
 Without `-video`, choose a listed mode or press Enter for the default. Q followed by Enter quits. From 0.7.5dev10, `-video auto` picks VGA, EGA, reserved Tandy/PCjr or CGA in that order. Select 2 for EGA colour or 6 for monochrome. Unsupported modes fail before graphics mode changes.
 
-On the direct console, text appears while GIFs load. Open `/lib/web/color.htm` to check all 16 colours. From 0.7.5dev11, the welcome page loads just one logo. EGA, VGA, Tandy and PCjr colour modes use the colour logo. CGA, `ega-mono` and `vga-mono` use the black and white logo. In 0.7.5dev13 both 160×54 logos use the yellow-globe artwork. The colour GIF uses solid IBM colours and occupies 777 bytes. The monochrome GIF occupies 584 bytes. The welcome page and colour demo draw the logo at 160×39 on EGA to compensate for its taller pixels on a 4:3 display. CGA uses 160×27 and VGA uses 160×54. WebNX keeps its own artwork. For the same dimensions, an opaque colour GIF takes four times the image memory of a monochrome one. On a memory-limited EGA machine, try `web -video ega-mono` or add `-noimages` to skip pictures.
+### Four-colour CGA in 0.7.5dev14
+
+| Display | Direct browser | Nano-X server mode |
+| --- | --- | --- |
+| 640×200 monochrome | `web -video cga` (1) | `MODE=CGA MONOMODE=1` |
+| 320×200 black, cyan, magenta and white | `web -video cga4` (7) | `MODE=CGA4` |
+| 320×200 blue, green, red and yellow | `web -video cga4-gray` (8) | `MODE=CGA4-GRAY` |
+
+The last mode alternates blue and yellow pixels to simulate grey in images and keeps the reading area solid. The direct browser selects BIOS mode 4. WebNX uses the running server's palette. The MartyPC test disk includes a modified CGA Nano-X server for these two modes. A stock monochrome server cannot switch to colour by starting WebNX. Press Ctrl-W to toggle fullscreen in WebNX.
+
+On the direct console, text appears while GIFs load. Open `/lib/web/color.htm` to check all 16 colours. From 0.7.5dev11, the welcome page loads just one logo. CGA4, EGA, VGA, Tandy and PCjr colour modes use the colour logo. Monochrome CGA, `ega-mono` and `vga-mono` use the black and white logo. In 0.7.5dev13 both 160×54 logos use the yellow-globe artwork. The colour GIF uses solid IBM colours and occupies 777 bytes. The monochrome GIF occupies 584 bytes. The welcome page and colour demo draw the logo at 160×39 on EGA to compensate for its taller pixels on a 4:3 display. CGA uses 160×27 and VGA uses 160×54. WebNX keeps its own artwork. For the same dimensions, an opaque colour GIF takes four times the image memory of a monochrome one. On a memory-limited EGA machine, try `web -video ega-mono` or add `-noimages` to skip pictures.
 
 When the kernel confirms a Tandy or PCjr video reservation the selector also lists `4`, the 320×200 16-colour mode, and Enter alone selects it. `-video tandy` and `-video pcjr` are the same mode. The console welcome page links to `/lib/web/color.htm` for colour demonstrations. Colour images are stored at four bits per pixel, reduced while decoding to fit 616 pixels on VGA or 304 pixels on Tandy/PCjr, with a 200-row storage limit. Decoded pixel buffers are capped at 80 KB per page; transparency masks, compressed input and decoder working memory are additional. Images are retried at lower resolutions when memory is short, but can still become placeholders if all attempts fail.
 
@@ -285,3 +295,16 @@ Original browser code is GPL-2.0-or-later; see [COPYING](COPYING). Independently
 ## Installed manuals
 
 For split nightlies, use `man web` or `man webnx`. On smaller images, read the matching file in `/lib/man1` with `more`. Stable 0.7 uses `elksweb` and `man elksweb`. The in-browser HTML help is still available with Ctrl-G.
+
+### Nano-X server for CGA testing
+
+The included [driver patch](toolchain/microwindows-cga4.patch) applies to Microwindows commit `753f76d61ac60862e7b1cab22134afc2a12308a8`. From that checkout, with the ELKS toolchain on PATH and TOPDIR set to a built ELKS tree, use a clean build.
+
+```sh
+git apply /path/to/ELKSWeb/toolchain/microwindows-cga4.patch
+cd src
+mkdir -p bin lib
+make -f Makefile.elks TOPDIR="$TOPDIR" SCREEN_CGA=y bin/nano-x
+```
+
+Use this server on a test disk. Run it with the chosen MODE before launching the desktop and `webnx`. The four-colour modes use 16 KB of CGA memory. The dithered mode exposes one extra logical grey to clients and draws it with two existing hardware colours.

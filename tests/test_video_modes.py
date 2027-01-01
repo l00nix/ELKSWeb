@@ -104,6 +104,7 @@ int test_tcsetattr(int fd,int action,const struct termios *term) {
  (void)action;assert(fd==3);if(term_failure){--term_failure;return -1;}console_term=*term;return 0;
 }
 int test_isatty(int fd) {assert(fd==0);return terminal;}
+static unsigned palette_calls;
 unsigned ew_test_bios_video(unsigned ax,unsigned *bx) {
  if(ax==0x1a00) {
    if(adapter==3) { *bx=8;return 0x1a; }
@@ -115,7 +116,11 @@ unsigned ew_test_bios_video(unsigned ax,unsigned *bx) {
    if(adapter==2)*bx=1; /* 128KB color EGA */
    return ax;
  }
- if(ax==0x0b00){assert(*bx==0x0101);return ax;}
+ if(ax==0x0b00){
+   if (ew_color == EW_COLOR_CGA_GRAY) assert(*bx==(palette_calls++ ? 0x11 : 0x0100));
+   else assert(*bx==0x0101);
+   return ax;
+ }
  if(ax==0x0f00)return 0x5000|current_mode;
  assert(ax<256);++sets;
  if(!mode_failure || ax==3)current_mode=ax;
@@ -199,6 +204,15 @@ static void drawing(const char *mode,int height) {
 int main(int argc,char **argv) {
  const char *which;assert(argc==2);which=argv[1];setup();
  if(!strcmp(which,"cga"))drawing("cga",200);
+ else if(!strcmp(which,"cga4_gray")) {
+  adapter=0;input="8\n";assert(!ew_platform_init(0));
+  assert(ew_color==EW_COLOR_CGA_GRAY && current_mode==4 && palette_calls==2);
+  assert(test_cga[0]==0x33 && test_cga[8192]==0xcc && test_cga[8000]==0xa5);
+  ew_hline(0,0,4,EW_YELLOW);assert(test_cga[0]==0xff);
+  ew_hline(1,0,2,EW_WHITE);assert(test_cga[0]==0xf3);
+  {unsigned char row[]={0xff,0xff};ew_row4(0,0,row,0,4);assert(test_cga[0]==0x33);}
+  ew_platform_shutdown();restored();
+ }
  else if(!strcmp(which,"cga4")) {
   adapter=0;assert(!ew_platform_init("cga4"));
   assert(ew_color && ew_screen_width==320 && ew_screen_height==200 && current_mode==4);
@@ -301,6 +315,7 @@ class VideoModes(unittest.TestCase):
     def test_pcjr_uses_translated_keys(self): self.run_case('pcjr_cooked')
     def test_color_menu_cancel_restores_console(self): self.run_case('color_cancel')
     def test_pcjr_state_does_not_leak_into_later_vga_launch(self): self.run_case('pcjr_then_vga')
+    def test_cga4_gray_menu_and_phase(self): self.run_case("cga4_gray")
     def test_cga4_interleaved_framebuffer(self): self.run_case("cga4")
     def test_cga_interleaved_framebuffer(self): self.run_case('cga')
     def test_ega_planar_framebuffer(self): self.run_case('ega')

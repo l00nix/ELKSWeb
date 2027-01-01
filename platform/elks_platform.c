@@ -150,7 +150,7 @@ static int video_choose(const char *name, unsigned caps)
         "Requested graphics mode is unavailable on this adapter";
     if (!(caps&((mode==EW_VIDEO_CGA || mode==EW_VIDEO_CGA4) ? 1 : mode==EW_VIDEO_EGA ? 2 :
                 mode==EW_VIDEO_VGA ? 4 : 8))) return -1;
-    ew_packed_cga4=mode==EW_VIDEO_CGA4 ? (!strcmp(name,"cga4-gray") ? EW_COLOR_CGA_GRAY : 1) : 0;
+    ew_packed_cga4=mode==EW_VIDEO_CGA4 ? (!strcmp(name,"cga4-gray") ? EW_COLOR_CGA_GRAY : EW_COLOR_CGA4) : 0;
     planar_color=(mode==EW_VIDEO_EGA && strcmp(name,"ega-mono")) ||
                  (mode==EW_VIDEO_VGA && strcmp(name,"vga-mono"));
     return mode;
