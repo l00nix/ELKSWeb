@@ -11,7 +11,8 @@ Run from a local graphics console. Without an address web opens
 .TP
 .B -video mode
 Select auto, cga, cga4, ega, ega-mono, vga, vga-mono, tandy or pcjr.
-Use cga4 for 320x200 four-colour CGA. Auto keeps CGA at 640x200 monochrome.
+Use cga4 for 320x200 four-colour CGA or cga4-gray for dithered
+blue and yellow. Auto keeps CGA at 640x200 monochrome.
 The last two require kernel support and reserved video memory.
 .TP
 .B -invert
@@ -48,6 +49,6 @@ starts networking without FTP and Telnet. Close unused services.
 Use exec web to release the waiting shell if memory is tight.
 .SH LIMITATIONS
 Plain HTTP, local files and GIFs. No HTTPS or JavaScript.
-CGA is monochrome. EGA colour requires at least 128 KB of video RAM.
+EGA colour requires at least 128 KB of video RAM.
 .SH PROJECT
 https://github.com/l00nix/ELKSWeb

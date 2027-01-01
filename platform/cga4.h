@@ -4,3 +4,8 @@
 static const unsigned char cga_palette[16] = {
     0, 2, 1, 1, 2, 2, 2, 3, 0, 2, 1, 1, 2, 2, 1, 3
 };
+
+/* Palette 0 with blue background. Ink 4 mixes blue and yellow at 1:1. */
+static const unsigned char cga_gray_palette[16] = {
+    0, 0, 1, 1, 2, 2, 0, 4, 0, 0, 1, 1, 2, 2, 3, 4
+};

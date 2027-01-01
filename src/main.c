@@ -74,6 +74,11 @@ static void set_palette(void) {
   unsigned i, light;
   for (i = 0; i < R_COUNT; i++)
     pal[i] = ew_color ? themes[inverse][i] : (0xdabeU >> i) & 1 ? fg() : bg();
+  if (ew_color == EW_COLOR_CGA_GRAY) {
+    pal[R_TITLE_TEXT] = pal[R_FIELD] = pal[R_FACE] = pal[R_BAR] = EW_YELLOW;
+    pal[R_FIELD_TEXT] = pal[R_FACE_TEXT] = pal[R_BAR_TEXT] = EW_BLUE;
+    pal[R_FRAME] = pal[R_FIELD_MARK] = EW_BLUE;
+  }
   if (!ew_color || inverse) return;
   if (ew_doc.page_bg) {
     pal[R_PAGE] = ew_doc.page_bg & 15;
@@ -209,6 +214,11 @@ static void textn(int x, int y, const char EW_FAR *s, unsigned n, int f, int b,
   unsigned i;
   int start = x, bold = !!(st & EW_BOLD), large = !!(st & EW_LARGE);
   int small = !!(st & EW_SMALL), height = small ? EW_SMALL_HEIGHT : large ? EW_LARGE_HEIGHT : EW_BODY_HEIGHT;
+  /* Use the same advances with a heavier face over patterned paper. */
+  if (ew_color == EW_COLOR_CGA_GRAY) {
+    if (!small && (b == EW_WHITE || b == EW_SILVER)) bold = 1;
+    if (f == EW_WHITE || f == EW_SILVER) f = EW_YELLOW;
+  }
   if (b >= 0)
     ew_fillrect(x, y, text_width(s, n, st), height, b);
 #ifdef ELKSWEB_NANOX
@@ -287,7 +297,8 @@ static void draw(void) {
   if ((dirty & (DRAW_PAGE | DRAW_SCROLL)) == DRAW_SCROLL) {
     if (!delta) dirty &= ~DRAW_SCROLL;
 #ifndef ELKSWEB_NANOX
-    else if (select_open < 0 && !download_edit && delta < bot-t && delta > t-bot) {
+    else if (select_open < 0 && !download_edit && delta < bot-t && delta > t-bot &&
+             (ew_color != EW_COLOR_CGA_GRAY || !(delta & 1))) {
       ew_scroll(t, bot, delta);
       if (delta > 0) paint_top = bot-delta;
       else paint_bottom = t-delta;
@@ -483,7 +494,7 @@ static void draw(void) {
         s = ew_doc.links[focused].url;
       ew_fillrect(0, bot + 1, SW, EW_SMALL_HEIGHT+1, pal[R_BAR]);
       ew_copy_from_far(temp, s, 80);
-      textn(ew_color, EW_SCREEN_HEIGHT - EW_SMALL_HEIGHT-1, temp, strlen(temp),
+      textn(!!ew_color, EW_SCREEN_HEIGHT - EW_SMALL_HEIGHT-1, temp, strlen(temp),
             pal[R_BAR_TEXT], pal[R_BAR], EW_SMALL);
     }
   }
@@ -1402,7 +1413,7 @@ int main(int argc, char **argv) {
            "Starts windowed. Ctrl-W or Alt+Enter fullscreen/window\n"
            "Usage: webnx [-video nanox|pc98] [-invert] [-noimages] [http://URL or file]\n"
 #else
-           "Usage: web [-video auto|cga|cga4|ega|ega-mono|vga|vga-mono|tandy|pcjr] [-invert] [-noimages] [http://URL or file]\n"
+           "Usage: web [-video auto|cga|cga4|cga4-gray|ega|ega-mono|vga|vga-mono|tandy|pcjr] [-invert] [-noimages] [http://URL or file]\n"
 #endif
            "Ctrl-L address  Ctrl-R reload  Ctrl-D redraw  Ctrl-G help\n"
            "Ctrl-V invert/dark  Ctrl-T bars  Ctrl-B/F back/forward\n"

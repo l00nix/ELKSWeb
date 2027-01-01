@@ -61,7 +61,10 @@ static void close_connection(void)
 static void foreground(int ink)
 {
     ink = ew_color ? ink & 15 : ink ? 15 : 0;
-    if (four_colour) {
+    if (ew_color == EW_COLOR_CGA_GRAY) {
+        static const unsigned char gray[5] = {1, 10, 12, 14, 8};
+        ink = gray[cga_gray_palette[ink]];
+    } else if (four_colour) {
         static const unsigned char rgbi[4] = {0, 11, 13, 15};
         ink = rgbi[cga_palette[ink]];
     }
@@ -197,7 +200,9 @@ int ew_platform_init(const char *mode)
     window_w = desktop_w * 3 / 4;
     window_h = desktop_h * 3 / 4;
     four_colour = info.ncolors == 4;
-    ew_color = four_colour || info.ncolors >= 16;
+    /* The CGA4-GRAY server exposes four inks and a dithered grey. */
+    ew_color = info.cols == 320 && info.rows == 200 && info.ncolors == 5
+             ? EW_COLOR_CGA_GRAY : (four_colour || info.ncolors >= 16);
     color = -1;
     gc = GrNewGC();
     if (!gc || !set_window(1)) {

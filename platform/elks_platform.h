@@ -6,6 +6,7 @@ extern int ew_screen_width, ew_screen_height, ew_pixel_aspect;
 /* Nonzero in colour modes: colours are then 0..15 (IBM RGBI
  * order) everywhere a monochrome mode takes white=1/black=0. */
 extern int ew_color;
+#define EW_COLOR_CGA_GRAY 2  /* Colour with blue/yellow dithered paper. */
 #define EW_SCREEN_WIDTH ew_screen_width
 /* The page occupies everything left of the scroll bar. */
 #define EW_BAR_WIDTH (ew_screen_width == 320 ? 8 : 16)

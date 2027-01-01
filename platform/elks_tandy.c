@@ -2,10 +2,29 @@
  * Only 8086 instructions; no page-register or palette programming.
  * SPDX-License-Identifier: GPL-2.0-or-later */
 #include "elks_tandy.h"
+#include "elks_platform.h"
 #include "cga4.h"
 
 ew_tandy_bytes ew_tandy_video;
 int ew_packed_cga4;
+
+/* Anchor the pattern to the pixel position, including clipped GIFs. */
+static unsigned cga_ink(unsigned color)
+{
+    return (ew_packed_cga4 == EW_COLOR_CGA_GRAY ? cga_gray_palette : cga_palette)[color & 15];
+}
+
+static unsigned cga_fill(unsigned color, int y)
+{
+    unsigned ink = cga_ink(color);
+    return ink == 4 ? (y & 1 ? 0xcc : 0x33) : ink * 85U;
+}
+
+static unsigned cga_pixel(unsigned color, unsigned x, unsigned y)
+{
+    unsigned ink = cga_ink(color);
+    return ink == 4 ? ((x ^ y) & 1) * 3 : ink;
+}
 
 static unsigned packed_offset(int x, int y)
 {
@@ -78,7 +97,7 @@ void ew_tandy_clear(int color)
     /* 50 rows per bank; leave the 192 unused bytes after each untouched. */
     if (ew_packed_cga4) {
         for (bank = 0; bank < 2; ++bank)
-            fill_bytes(bank << 13, cga_palette[color & 15] * 85U, 8000);
+            fill_bytes(bank << 13, cga_fill(color, bank), 8000);
         return;
     }
     for (bank = 0; bank < 4; ++bank)
@@ -90,7 +109,7 @@ void ew_tandy_pixel(int x, int y, int color)
     ew_tandy_bytes p = ew_tandy_video + packed_offset(x, y);
     if (ew_packed_cga4) {
         unsigned shift = (3 - (x & 3)) * 2;
-        *p = (*p & ~(3U << shift)) | (cga_palette[color & 15] << shift);
+        *p = (*p & ~(3U << shift)) | (cga_pixel(color, x, y) << shift);
         return;
     }
     if (x & 1) *p = (*p & 0xf0) | (color & 15);
@@ -106,7 +125,7 @@ void ew_tandy_hline(int x, int y, int width, int color)
             ew_tandy_pixel(x++, y, color);
             --width;
         }
-        fill_bytes(packed_offset(x, y), cga_palette[color] * 85U,
+        fill_bytes(packed_offset(x, y), cga_fill(color, y),
                    (unsigned)width >> 2);
         x += width & ~3;
         width &= 3;
@@ -154,7 +173,7 @@ void ew_tandy_row(int x, int y, const unsigned char *line,
             pos = i + (x & 3);
             shift = (3 - (pos & 3)) * 2;
             merged[pos >> 2] = (merged[pos >> 2] & ~(3U << shift)) |
-                               (cga_palette[color] << shift);
+                               (cga_pixel(color, pos, y) << shift);
         }
         put_bytes(offset, merged, bytes);
         return;
@@ -230,6 +249,6 @@ void ew_tandy_cursor_show(int x, int y, int hand)
         edge = outline[hand][row];
         fill = interior[hand][row];
         for (col = 0; col < 8 && x + col < EW_TANDY_WIDTH; ++col, edge <<= 1, fill <<= 1)
-            if (edge & 0x80) ew_tandy_pixel(x + col, y + row, fill & 0x80 ? 15 : 0);
+            if (edge & 0x80) ew_tandy_pixel(x + col, y + row, fill & 0x80 ? (ew_packed_cga4 == EW_COLOR_CGA_GRAY ? 14 : 15) : 0);
     }
 }
