@@ -116,6 +116,7 @@ static int video_choose(const char *name, unsigned caps)
     if (!name) {
         console_puts("ELKSWeb " EW_VERSION " display:\n");
         if (caps&1) console_puts(caps&8 ? "  1 CGA 640x200 monochrome\n" : "  1 CGA 640x200 (default)\n");
+        if (caps&1) console_puts("  7 CGA 320x200 4 colors\n");
         if (caps&2) console_puts("  2 EGA 640x350 16 colors\n  6 EGA 640x350 monochrome\n");
         if (caps&4) console_puts("  3 VGA 640x480 16 colors\n  5 VGA 640x480 monochrome\n");
         if (caps&8) console_puts(color_segment==0x1800 ? "  4 PCjr 320x200 16 colors (default)\n" :
@@ -132,20 +133,21 @@ static int video_choose(const char *name, unsigned caps)
         if (choice[0]=='q' || choice[0]=='Q' || choice[0]==27) return 0;
         name=choice[0]=='\n' ? (caps&8 ? "tandy" : "cga") : choice[0]=='1' ? "cga" :
              choice[0]=='2' ? "ega" : choice[0]=='3' ? "vga" : choice[0]=='4' ? "tandy" :
-             choice[0]=='5' ? "vga-mono" : choice[0]=='6' ? "ega-mono" : "";
+             choice[0]=='5' ? "vga-mono" : choice[0]=='6' ? "ega-mono" :
+             choice[0]=='7' ? "cga4" : "";
     }
     if (!strcmp(name,"auto"))
         name=caps&4 ? "vga" : caps&2 ? "ega" : caps&8 ? "tandy" : "cga";
-    mode=!strcmp(name,"cga") ? EW_VIDEO_CGA :
+    mode=!strcmp(name,"cga") ? EW_VIDEO_CGA : !strcmp(name,"cga4") ? EW_VIDEO_CGA4 :
          (!strcmp(name,"ega") || !strcmp(name,"ega-mono")) ? EW_VIDEO_EGA :
          (!strcmp(name,"vga") || !strcmp(name,"vga-mono")) ? EW_VIDEO_VGA :
          !strcmp(name,"tandy") || !strcmp(name,"pcjr") ? EW_VIDEO_TANDY : -1;
-    last_error="Unknown display: choose auto, cga, ega, ega-mono, vga, vga-mono, tandy or pcjr";
+    last_error="Unknown display: choose auto, cga, cga4, ega, ega-mono, vga, vga-mono, tandy or pcjr";
     if (mode<0) return -1;
     last_error=mode==EW_VIDEO_TANDY ?
         "Color needs the Tandy (tandyvideo=1) or PCjr kernel video reservation" :
         "Requested graphics mode is unavailable on this adapter";
-    if (!(caps&(mode==EW_VIDEO_CGA ? 1 : mode==EW_VIDEO_EGA ? 2 :
+    if (!(caps&((mode==EW_VIDEO_CGA || mode==EW_VIDEO_CGA4) ? 1 : mode==EW_VIDEO_EGA ? 2 :
                 mode==EW_VIDEO_VGA ? 4 : 8))) return -1;
     planar_color=(mode==EW_VIDEO_EGA && strcmp(name,"ega-mono")) ||
                  (mode==EW_VIDEO_VGA && strcmp(name,"vga-mono"));
@@ -235,14 +237,20 @@ int ew_platform_init(const char *requested)
     bios_video(mode,0);
     last_error = "BIOS could not select the requested graphics mode";
     if ((bios_video(0x0f00,0) & 0x7f) != (unsigned)mode) goto failed;
-    ew_color=mode==EW_VIDEO_TANDY || planar_color;
-    ew_screen_width=mode==EW_VIDEO_TANDY ? EW_TANDY_WIDTH : 640;
-    ew_screen_height=mode==EW_VIDEO_CGA || mode==EW_VIDEO_TANDY ? 200 : mode==EW_VIDEO_EGA ? 350 : 480;
+    ew_packed_cga4=mode==EW_VIDEO_CGA4;
+    ew_color=mode==EW_VIDEO_TANDY || ew_packed_cga4 || planar_color;
+    if (ew_packed_cga4) {
+        unsigned palette=0x0101;
+        bios_video(0x0b00,&palette);
+        ew_tandy_video=FAR_BYTES(0xb800,0);
+    }
+    ew_screen_width=(mode==EW_VIDEO_TANDY || ew_packed_cga4) ? EW_TANDY_WIDTH : 640;
+    ew_screen_height=mode==EW_VIDEO_CGA || mode==EW_VIDEO_TANDY || ew_packed_cga4 ? 200 : mode==EW_VIDEO_EGA ? 350 : 480;
     ew_pixel_aspect=mode==EW_VIDEO_CGA ? 2 : 1;
     if (mode==EW_VIDEO_TANDY) ew_tandy_video=FAR_BYTES(color_segment,0);
     video_bytes=mode==EW_VIDEO_CGA ? 16384U : (unsigned)ew_screen_height*80U;
     video=FAR_BYTES(mode==EW_VIDEO_CGA ? 0xb800 : 0xa000,0);
-    if (mode!=EW_VIDEO_CGA && mode!=EW_VIDEO_TANDY) {
+    if (mode!=EW_VIDEO_CGA && mode!=EW_VIDEO_TANDY && !ew_packed_cga4) {
         /* Write identical CPU bytes to all four planes; read plane 0. */
         video_register(0x3c4,0x0f02);
         video_register(0x3ce,0x0001);
@@ -375,7 +383,7 @@ void ew_scroll(int top, int bottom, int delta)
     unsigned from, to;
     if (top < 0 || bottom > EW_SCREEN_HEIGHT || top >= bottom || !delta ||
         delta >= bottom - top || delta <= top - bottom) return;
-    if (ew_color && !planar_color) { ew_tandy_scroll(top, bottom, delta, EW_PAGE_WIDTH >> 1); return; }
+    if (ew_color && !planar_color) { ew_tandy_scroll(top, bottom, delta, EW_PAGE_WIDTH >> (ew_packed_cga4 ? 2 : 1)); return; }
     if (planar_color) {
         video_register(0x3c4, 0x0f02); /* Enable writes to all planes. */
         video_register(0x3ce, 0x0105); /* Write mode 1, read mode 0. */

@@ -115,6 +115,7 @@ unsigned ew_test_bios_video(unsigned ax,unsigned *bx) {
    if(adapter==2)*bx=1; /* 128KB color EGA */
    return ax;
  }
+ if(ax==0x0b00){assert(*bx==0x0101);return ax;}
  if(ax==0x0f00)return 0x5000|current_mode;
  assert(ax<256);++sets;
  if(!mode_failure || ax==3)current_mode=ax;
@@ -198,6 +199,19 @@ static void drawing(const char *mode,int height) {
 int main(int argc,char **argv) {
  const char *which;assert(argc==2);which=argv[1];setup();
  if(!strcmp(which,"cga"))drawing("cga",200);
+ else if(!strcmp(which,"cga4")) {
+  adapter=0;assert(!ew_platform_init("cga4"));
+  assert(ew_color && ew_screen_width==320 && ew_screen_height==200 && current_mode==4);
+  assert(!port_count && test_cga[0]==255 && test_cga[8192]==255 && test_cga[8000]==0xa5);
+  ew_pixel(0,0,0);ew_pixel(1,0,3);ew_pixel(2,0,5);
+  assert(test_cga[0]==0x1b);
+  ew_hline(1,1,6,3);assert(test_cga[8192]==0xd5 && test_cga[8193]==0x57);
+  {unsigned char row[]={0x03,0x5f};ew_row4(0,2,row,0,4);assert(test_cga[80]==0x1b);}
+  ew_scroll(0,4,2);assert(test_cga[0]==0x1b);
+  ew_platform_shutdown();restored();
+  assert(!ew_platform_init("cga"));assert(!ew_color && ew_screen_width==640);
+  ew_platform_shutdown();restored();
+ }
  else if(!strcmp(which,"ega")){adapter=2;drawing("ega-mono",350);}
  else if(!strcmp(which,"vga"))drawing("vga-mono",480);
  else if(!strcmp(which,"reject")) {
@@ -287,6 +301,7 @@ class VideoModes(unittest.TestCase):
     def test_pcjr_uses_translated_keys(self): self.run_case('pcjr_cooked')
     def test_color_menu_cancel_restores_console(self): self.run_case('color_cancel')
     def test_pcjr_state_does_not_leak_into_later_vga_launch(self): self.run_case('pcjr_then_vga')
+    def test_cga4_interleaved_framebuffer(self): self.run_case("cga4")
     def test_cga_interleaved_framebuffer(self): self.run_case('cga')
     def test_ega_planar_framebuffer(self): self.run_case('ega')
     def test_vga_planar_framebuffer(self): self.run_case('vga')

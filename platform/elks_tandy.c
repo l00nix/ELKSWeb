@@ -1,9 +1,20 @@
-/* Tandy 1000 / PCjr mode 09h raster: 320x200, 16 colours, packed pixels.
+/* CGA mode 04h and Tandy 1000 / PCjr mode 09h raster: 320x200, 4 or 16 colours, packed pixels.
  * Only 8086 instructions; no page-register or palette programming.
  * SPDX-License-Identifier: GPL-2.0-or-later */
 #include "elks_tandy.h"
+#include "cga4.h"
 
 ew_tandy_bytes ew_tandy_video;
+int ew_packed_cga4;
+
+static unsigned packed_offset(int x, int y)
+{
+    if (ew_packed_cga4)
+        return ((unsigned)(y & 1) << 13) + (unsigned)(y >> 1) * 80U +
+               (unsigned)(x >> 2);
+    return EW_TANDY_OFFSET(x, y);
+}
+
 
 #ifdef __ia16__
 /* The framebuffer is one segment, so row moves and fills stay inside it.
@@ -65,21 +76,43 @@ void ew_tandy_clear(int color)
 {
     unsigned bank;
     /* 50 rows per bank; leave the 192 unused bytes after each untouched. */
+    if (ew_packed_cga4) {
+        for (bank = 0; bank < 2; ++bank)
+            fill_bytes(bank << 13, cga_palette[color & 15] * 85U, 8000);
+        return;
+    }
     for (bank = 0; bank < 4; ++bank)
         fill_bytes(bank << 13, (unsigned)(color & 15) * 17U, 8000);
 }
 
 void ew_tandy_pixel(int x, int y, int color)
 {
-    ew_tandy_bytes p = ew_tandy_video + EW_TANDY_OFFSET(x, y);
+    ew_tandy_bytes p = ew_tandy_video + packed_offset(x, y);
+    if (ew_packed_cga4) {
+        unsigned shift = (3 - (x & 3)) * 2;
+        *p = (*p & ~(3U << shift)) | (cga_palette[color & 15] << shift);
+        return;
+    }
     if (x & 1) *p = (*p & 0xf0) | (color & 15);
     else *p = (*p & 0x0f) | ((color & 15) << 4);
 }
 
 void ew_tandy_hline(int x, int y, int width, int color)
 {
-    unsigned offset = EW_TANDY_OFFSET(x, y);
+    unsigned offset = packed_offset(x, y);
     color &= 15;
+    if (ew_packed_cga4) {
+        while (width && (x & 3)) {
+            ew_tandy_pixel(x++, y, color);
+            --width;
+        }
+        fill_bytes(packed_offset(x, y), cga_palette[color] * 85U,
+                   (unsigned)width >> 2);
+        x += width & ~3;
+        width &= 3;
+        while (width--) ew_tandy_pixel(x++, y, color);
+        return;
+    }
     if (x & 1) {
         ew_tandy_video[offset] = (ew_tandy_video[offset] & 0xf0) | color;
         ++offset;
@@ -100,15 +133,32 @@ void ew_tandy_scroll(int top, int bottom, int delta, unsigned count)
     if (delta > 0) { y = top; end = bottom - delta; step = 1; }
     else { y = bottom - 1; end = top - delta - 1; step = -1; }
     for (; y != end; y += step)
-        move_bytes(EW_TANDY_OFFSET(0, y), EW_TANDY_OFFSET(0, y + delta), count);
+        move_bytes(packed_offset(0, y), packed_offset(0, y + delta), count);
 }
 
 void ew_tandy_row(int x, int y, const unsigned char *line,
                   const unsigned char *mask, unsigned width)
 {
-    unsigned offset = EW_TANDY_OFFSET(x, y), i = 0, n;
+    unsigned offset = packed_offset(x, y), i = 0, n;
     unsigned char keep, merged[EW_TANDY_ROW_BYTES + 1];
     if (!width) return;
+    if (ew_packed_cga4) {
+        unsigned shift, color, pos, source;
+        unsigned bytes = (width + (x & 3) + 3) >> 2;
+        get_bytes(merged, offset, bytes);
+        for (; i < width; ++i) {
+            if (mask && !(mask[i >> 3] & (0x80U >> (i & 7)))) continue;
+            source = i + (x & 1);
+            color = line[source >> 1];
+            color = source & 1 ? color & 15 : color >> 4;
+            pos = i + (x & 3);
+            shift = (3 - (pos & 3)) * 2;
+            merged[pos >> 2] = (merged[pos >> 2] & ~(3U << shift)) |
+                               (cga_palette[color] << shift);
+        }
+        put_bytes(offset, merged, bytes);
+        return;
+    }
     if (mask) {
         /* Fetch the row once, merge in near memory, store it once: far
          * read-modify-write per pixel is several times slower on an 8088. */
@@ -146,14 +196,21 @@ static const unsigned char interior[2][12] = {
 static unsigned char saved[12][5];
 static int saved_x = -1, saved_y;
 
+static int cursor_bytes(int x)
+{
+    int shift = ew_packed_cga4 ? 2 : 1;
+    int last = x + 7 < EW_TANDY_WIDTH ? x + 7 : EW_TANDY_WIDTH - 1;
+    return (last >> shift) - (x >> shift) + 1;
+}
+
 void ew_tandy_cursor_hide(void)
 {
     int row, col;
     unsigned offset;
     if (saved_x < 0) return;
     for (row = 0; row < 12 && saved_y + row < EW_TANDY_HEIGHT; ++row) {
-        offset = EW_TANDY_OFFSET(saved_x, saved_y + row);
-        for (col = 0; col < 5 && (saved_x >> 1) + col < EW_TANDY_ROW_BYTES; ++col)
+        offset = packed_offset(saved_x, saved_y + row);
+        for (col = 0; col < cursor_bytes(saved_x); ++col)
             ew_tandy_video[offset + col] = saved[row][col];
     }
     saved_x = -1;
@@ -167,8 +224,8 @@ void ew_tandy_cursor_show(int x, int y, int hand)
     ew_tandy_cursor_hide();
     saved_x = x; saved_y = y;
     for (row = 0; row < 12 && y + row < EW_TANDY_HEIGHT; ++row) {
-        offset = EW_TANDY_OFFSET(x, y + row);
-        for (col = 0; col < 5 && (x >> 1) + col < EW_TANDY_ROW_BYTES; ++col)
+        offset = packed_offset(x, y + row);
+        for (col = 0; col < cursor_bytes(x); ++col)
             saved[row][col] = ew_tandy_video[offset + col];
         edge = outline[hand][row];
         fill = interior[hand][row];

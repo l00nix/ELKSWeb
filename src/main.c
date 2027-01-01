@@ -52,7 +52,7 @@ static int top(void) { return chrome ? NAV_Y+EW_CONTROL_HEIGHT+1 : 0; }
 static int bottom(void) { return EW_SCREEN_HEIGHT - (chrome ? EW_SMALL_HEIGHT+2 : 0); }
 static int fg(void) { return inverse ? 1 : 0; }
 static int bg(void) { return inverse ? 0 : 1; }
-/* Scale chrome positions only for the 320-column Tandy/PCjr display. */
+/* Scale chrome positions only for the 320-column CGA/Tandy/PCjr display. */
 #define SW EW_SCREEN_WIDTH
 #define PW EW_PAGE_WIDTH
 static int hx(int v) { return SW == 320 ? v >> 1 : v; }
@@ -1402,7 +1402,7 @@ int main(int argc, char **argv) {
            "Starts windowed. Ctrl-W or Alt+Enter fullscreen/window\n"
            "Usage: webnx [-video nanox|pc98] [-invert] [-noimages] [http://URL or file]\n"
 #else
-           "Usage: web [-video auto|cga|ega|ega-mono|vga|vga-mono|tandy|pcjr] [-invert] [-noimages] [http://URL or file]\n"
+           "Usage: web [-video auto|cga|cga4|ega|ega-mono|vga|vga-mono|tandy|pcjr] [-invert] [-noimages] [http://URL or file]\n"
 #endif
            "Ctrl-L address  Ctrl-R reload  Ctrl-D redraw  Ctrl-G help\n"
            "Ctrl-V invert/dark  Ctrl-T bars  Ctrl-B/F back/forward\n"

@@ -9,6 +9,9 @@
 #include <unistd.h>
 #include <nano-X.h>
 #include "elks_platform.h"
+#include "cga4.h"
+
+static int four_colour;
 #include "../font/font.h"
 #include "../src/version.h"
 
@@ -58,6 +61,10 @@ static void close_connection(void)
 static void foreground(int ink)
 {
     ink = ew_color ? ink & 15 : ink ? 15 : 0;
+    if (four_colour) {
+        static const unsigned char rgbi[4] = {0, 11, 13, 15};
+        ink = rgbi[cga_palette[ink]];
+    }
     if (ink == color) return;
     color = ink;
     GrSetGCForeground(gc, palette[ink]);
@@ -189,7 +196,9 @@ int ew_platform_init(const char *mode)
     desktop_h = info.rows;
     window_w = desktop_w * 3 / 4;
     window_h = desktop_h * 3 / 4;
-    ew_color = info.ncolors >= 16;
+    four_colour = info.ncolors == 4;
+    ew_color = four_colour || info.ncolors >= 16;
+    color = -1;
     gc = GrNewGC();
     if (!gc || !set_window(1)) {
         error = "cannot create Nano-X window";

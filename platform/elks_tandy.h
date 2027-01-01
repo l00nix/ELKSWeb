@@ -13,6 +13,7 @@ typedef unsigned char *ew_tandy_bytes;
  * left pixel in the high nibble. Set by the platform layer only after the
  * kernel has certified the reserved segment (9800h Tandy, 1800h PCjr). */
 extern ew_tandy_bytes ew_tandy_video;
+extern int ew_packed_cga4;
 #define EW_TANDY_WIDTH 320
 #define EW_TANDY_HEIGHT 200
 #define EW_TANDY_ROW_BYTES 160

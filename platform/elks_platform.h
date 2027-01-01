@@ -11,6 +11,7 @@ extern int ew_color;
 #define EW_BAR_WIDTH (ew_screen_width == 320 ? 8 : 16)
 #define EW_PAGE_WIDTH (ew_screen_width - EW_BAR_WIDTH)
 #define EW_SCREEN_HEIGHT ew_screen_height
+#define EW_VIDEO_CGA4 4
 #define EW_VIDEO_CGA 6
 #define EW_VIDEO_EGA 16
 #define EW_VIDEO_VGA 18

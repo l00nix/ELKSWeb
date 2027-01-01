@@ -187,6 +187,37 @@ class TandyRaster(unittest.TestCase):
         row4(-1, 5, bytes(162), None, 8)        # negative starts are the caller's to clip
         self.check('negative x ignored')
 
+    def test_cga4_packed_rows_and_cursor(self):
+        mode = C.c_int.in_dll(self.lib, 'ew_packed_cga4')
+        mode.value = 1
+        try:
+            rng = random.Random(46)
+            palette = (0, 2, 1, 1, 2, 2, 2, 3, 0, 2, 1, 1, 2, 2, 1, 3)
+            for _ in range(300):
+                x = rng.randrange(320)
+                y = rng.randrange(200)
+                width = rng.randrange(1, 321-x)
+                line = bytearray(161)
+                mask = bytearray(40)
+                for i in range(width):
+                    color = rng.randrange(16)
+                    n = i + (x & 1)
+                    line[n//2] |= color << (0 if n & 1 else 4)
+                    if rng.randrange(3):
+                        mask[i//8] |= 128 >> (i & 7)
+                        pos = x+i
+                        addr = GUARD + (y%2)*8192 + (y//2)*80 + pos//4
+                        shift = (3-pos%4)*2
+                        self.expected[addr] = (self.expected[addr] & ~(3 << shift)) | (palette[color] << shift)
+                self.lib.ew_row4(x, y, bytes(line), bytes(mask), width)
+            self.check('CGA4 masked rows')
+            for x, y in ((0, 0), (3, 1), (319, 199), (315, 190)):
+                self.lib.ew_cursor_show(x, y)
+                self.lib.ew_cursor_hide()
+                self.check('CGA4 cursor restoration')
+        finally:
+            mode.value = 0
+
     def test_pointer_overlap_restores_every_byte(self):
         rng = random.Random(11)
         show, hide, shape = self.lib.ew_cursor_show, self.lib.ew_cursor_hide, self.lib.ew_cursor_shape
