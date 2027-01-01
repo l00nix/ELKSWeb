@@ -83,6 +83,26 @@ class Core(unittest.TestCase):
         return r,out.value,error.value,final.value
     def runs(self):
         return [(C.string_at(LIB.qa_run_data(i),LIB.qa_run_length(i)),LIB.qa_style(i),LIB.qa_y(i)) for i in range(LIB.qa_runs()) if LIB.qa_run_kind(i)==0]
+    def test_welcome_logo_follows_display_mode(self):
+        page=(HERE.parent/'share/welcome.htm').read_bytes()
+        def image_urls(data,base):
+            LIB.ew_parse(data,base)
+            return [C.string_at(LIB.qa_run_data(i)) for i in range(LIB.qa_runs())
+                    if LIB.qa_run_kind(i)==5]
+        color=C.c_int.in_dll(LIB,'ew_color')
+        self.addCleanup(setattr,color,'value',color.value)
+        for mode in (0,1,0):
+            color.value=mode
+            expected=b'/lib/web/elkswebc.gif' if mode else b'/lib/web/elksweb.gif'
+            for prefix in (b'',b'file:',b'file://'):
+                self.assertEqual(image_urls(page,prefix+b'/lib/web/welcome.htm'),[prefix+expected if prefix==b'file://' else expected])
+        color.value=1
+        self.assertEqual(image_urls(page,b'http://host/welcome.htm'),
+                         [b'http://host/lib/web/elksweb.gif'])
+        for tag in (b'<img src="normal.gif">', b'<img src="normal.gif" data-color-src="">'):
+            self.assertEqual(image_urls(tag,b'/tmp/a.htm'),[b'/tmp/normal.gif'])
+        self.assertEqual(image_urls((HERE.parent/'share/nanox/welcome.htm').read_bytes(),
+                                    b'/lib/webnx/welcome.htm'),[b'/lib/webnx/webnx.gif'])
     def test_url_parent(self):self.assertEqual(self.resolve('http://host/a/b.htm','../c'),'http://host/c')
     def test_url_empty_reference_preserves_document_and_query(self):self.assertEqual(self.resolve('http://host/a/b.htm?old#frag',''),'http://host/a/b.htm?old')
     def test_url_query_replaces_fragment(self):self.assertEqual(self.resolve('http://host/a/b.htm#frag','?new'),'http://host/a/b.htm?new')

@@ -1652,7 +1652,14 @@ static void parse_document(const char *base, int plain_mode) {
         int width = 16, height = 16, image_index;
         unsigned len, alt_len, natural_width = 16, natural_height = 16;
         int has_width, has_height, ismap;
-        attr(tag, "src", value, sizeof(value));
+#ifndef ELKSWEB_NANOX
+        /* Local pages can supply a colour logo. Choose before resolution so
+         * layout, cache lookup and loading all use just one image. */
+        if (!ew_color || !base_url ||
+            (base_url[0] != '/' && strncmp(base_url, "file:", 5)) ||
+            !attr(tag, "data-color-src", value, sizeof(value)) || !value[0])
+#endif
+          attr(tag, "src", value, sizeof(value));
         if (!value[0] ||
             ew_resolve_url(base_url, value, resolved, sizeof(resolved)))
           continue;
