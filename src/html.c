@@ -1656,7 +1656,7 @@ static void parse_document(const char *base, int plain_mode) {
         int local = base_url && (base_url[0] == '/' || !strncmp(base_url, "file:", 5));
         /* Local pages can supply a colour logo. Choose before resolution so
          * layout, cache lookup and loading all use just one image. */
-        if (!ew_color || !local ||
+        if (!ew_color || ew_color == EW_COLOR_CGA_GRAY || !local ||
             !attr(tag, "data-color-src", value, sizeof(value)) || !value[0])
 #endif
           attr(tag, "src", value, sizeof(value));

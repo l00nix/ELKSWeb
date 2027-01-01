@@ -112,9 +112,9 @@ class Core(unittest.TestCase):
                     if LIB.qa_run_kind(i)==5]
         color=C.c_int.in_dll(LIB,'ew_color')
         self.addCleanup(setattr,color,'value',color.value)
-        for mode in (0,1,0):
+        for mode in (0,1,2,3,0):
             color.value=mode
-            expected=b'/lib/web/elkswebc.gif' if mode else b'/lib/web/elksweb.gif'
+            expected=b'/lib/web/elkswebc.gif' if mode in (1,3) else b'/lib/web/elksweb.gif'
             self.assertEqual(image_urls((HERE.parent/'share/color.htm').read_bytes(),
                                         b'/lib/web/color.htm'),[expected,b'/lib/web/chart.gif'])
             for prefix in (b'',b'file:',b'file://'):
