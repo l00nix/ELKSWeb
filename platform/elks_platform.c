@@ -340,11 +340,10 @@ static void select_plane(unsigned plane)
     video_register(0x3ce, (plane << 8) | 4);
 }
 
-/* Byte-string row copies serve monochrome CPU-data writes and VGA latch
- * writes. Each VGA read loads all four latches; write mode 1 stores them
- * together. Byte moves preserve each source byte's latches until its
- * destination write; word reads would overwrite them. DS/ES are preserved;
- * each row fits one segment and source/destination rows do not overlap. */
+/* Packed CGA rows use word-string copies; each row fits one segment and
+ * source/destination rows do not overlap. Retain byte-string copies for
+ * planar EGA/VGA and monochrome modes: VGA write mode 1 needs each byte's
+ * four read latches preserved until the destination write. DS/ES restored. */
 static void copy_video_row(unsigned to, unsigned from, unsigned count)
 {
 #ifdef EW_PLATFORM_TEST
@@ -353,10 +352,18 @@ static void copy_video_row(unsigned to, unsigned from, unsigned count)
     unsigned segment = (unsigned)((unsigned long)video >> 16);
     to += (unsigned)(unsigned long)video;
     from += (unsigned)(unsigned long)video;
-    __asm__ volatile (
-        "push %%ds\n\tpush %%es\n\tmov %%ax, %%ds\n\tmov %%ax, %%es\n\t"
-        "cld\n\trep movsb\n\tpop %%es\n\tpop %%ds"
-        : "+S"(from), "+D"(to), "+c"(count) : "a"(segment) : "cc", "memory");
+    if (!planar_color && ew_screen_height == 200) {
+        __asm__ volatile (
+            "push %%ds\n\tpush %%es\n\tmov %%ax, %%ds\n\tmov %%ax, %%es\n\tcld\n\t"
+            "shr $1, %%cx\n\trep movsw\n\tjnc 1f\n\tmovsb\n1:\t"
+            "pop %%es\n\tpop %%ds"
+            : "+S"(from), "+D"(to), "+c"(count) : "a"(segment) : "cc", "memory");
+    } else {
+        __asm__ volatile (
+            "push %%ds\n\tpush %%es\n\tmov %%ax, %%ds\n\tmov %%ax, %%es\n\t"
+            "cld\n\trep movsb\n\tpop %%es\n\tpop %%ds"
+            : "+S"(from), "+D"(to), "+c"(count) : "a"(segment) : "cc", "memory");
+    }
 #else
     while (count--) video[to++] = video[from++];
 #endif

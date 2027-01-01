@@ -213,6 +213,10 @@ static void textn(int x, int y, const char EW_FAR *s, unsigned n, int f, int b,
     ew_fillrect(x, y, text_width(s, n, st), height, b);
 #ifdef ELKSWEB_NANOX
   ew_nanox_text_begin();
+#else
+  if (!ew_color && n>=4)
+    x=ew_face_draw_run(x,y,s,n,f,bold,!!(st & EW_ITALIC),small?0:large?2:1);
+  else
 #endif
   for (i = 0; i < n; i++) {
     if (st & EW_MONO)

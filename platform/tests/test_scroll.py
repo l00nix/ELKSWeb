@@ -63,6 +63,16 @@ class ScrollRows(unittest.TestCase):
                     with self.subTest(height=height,top=top,bottom=bottom,delta=delta):
                         self.compare(height,top,bottom,delta)
 
+    def test_bank_edges_and_final_scanline(self):
+        for height in (200, 350, 480):
+            # Tiny spans at the bottom must not touch bank padding, the
+            # excluded scrollbar bytes, or the newly exposed strip.
+            for top,bottom in ((0,2),(1,3),(height-3,height),(height-2,height)):
+                for delta in (-2,-1,1,2):
+                    self.compare(height,top,bottom,delta)
+            self.compare(height,0,height,height-1)
+            self.compare(height,0,height,1-height)
+
     def test_invalid_ranges_are_noops(self):
         for height in (200,350,480):
             for top,bottom in ((-1,height),(0,height+1),(height,0),(1,1),

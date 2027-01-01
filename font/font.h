@@ -25,4 +25,9 @@ int ew_face_height(int size);
 int ew_face_advance(int bold,int size);
 int ew_face_width(const char EW_FONT_FAR *s,unsigned n,int bold,int size);
 void ew_face_draw(int x,int y,unsigned char c,int fg,int bg,int bold,int italic,int size);
+#ifndef ELKSWEB_NANOX
+/* Direct monochrome only: draw transparent fixed-font ink and return its advance. */
+int ew_face_draw_run(int x,int y,const char EW_FONT_FAR *s,unsigned n,
+                     int fg,int bold,int italic,int size);
+#endif
 #endif
