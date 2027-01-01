@@ -7,7 +7,7 @@
 
 # ELKSWeb and WebNX
 
-ELKSWeb is a graphical browser for [ELKS](https://github.com/ghaerr/elks) on 8086-class machines. It is written in C and uses the native ELKS IA16 toolchain. It was inspired by the [ELKS browser discussion](https://github.com/ghaerr/elks/discussions/2185) and [MicroWeb](https://github.com/jhhoward/MicroWeb).
+ELKSWeb comes in two versions for [ELKS](https://github.com/ghaerr/elks) on 8086-class machines. **ELKSWeb (`web`)** draws directly on the graphics console. **WebNX (`webnx`)** runs in a window or full screen under Nano-X. Both use the same browser engine, written in C and built with the native ELKS IA16 toolchain. The [ELKS browser discussion](https://github.com/ghaerr/elks/discussions/2185) and [MicroWeb](https://github.com/jhhoward/MicroWeb) inspired the project.
 
 ## Installing the browsers
 
@@ -19,7 +19,7 @@ The [8088retro testing catalogue](http://ept.8088retro.com/nightly/index) splits
 
 We maintain both browsers in this repository. They share the browser engine, receive common fixes together and use the same version number. We build and publish both packages in parallel. Display-specific changes stay with the affected browser.
 
-To test, set `REPO=http://ept.8088retro.com` in `/etc/ept.cfg` and check `ept list -n` for **both** dev9 packages. Choose one package or install both with `ept install -n elksweb webnx`.
+To test, set `REPO=http://ept.8088retro.com` in `/etc/ept.cfg` and run `ept list -n`. Look for **0.7.5dev10** beside both `elksweb` and `webnx`. Choose one package or install both with `ept install -n elksweb webnx`.
 
 | Browser | Install for testing | Run | Manual | Welcome page |
 | --- | --- | --- | --- | --- |
@@ -28,7 +28,34 @@ To test, set `REPO=http://ept.8088retro.com` in `/etc/ept.cfg` and check `ept li
 
 **Upgrading from a combined package?** Back up any customized files and close both browsers. The direct package no longer includes WebNX. Updating the old nightly alone removes its bundled `webnx`. To keep both, explicitly install `elksweb` first and `webnx` second in the same command shown above. For WebNX alone, remove the old combined `elksweb` package first. Avoid mixing an older combined package with the split packages because they own some of the same paths. To return to stable from the pair, run `ept remove webnx` followed by `ept install elksweb`.
 
-The direct nightly saves about 108 KiB of file data compared with the combined dev8 package. Installing both adds about 4 KiB over dev8 so each can keep working when the other is removed. Press Ctrl-G for offline help. [Split source and test notes](https://github.com/l00nix/ELKSWeb/blob/codex/split-browser-packages/docs/SPLIT.md) · [Memory measurements](docs/LOW-MEMORY.md).
+Installing only the `elksweb` package in dev10 saves about 106 KiB compared with the combined dev8 package. Installing both adds about 6 KiB over dev8 because each browser has its own files. Press Ctrl-G for offline help. [Split source and test notes](https://github.com/l00nix/ELKSWeb/blob/codex/split-browser-packages/docs/SPLIT.md) · [Memory measurements](docs/LOW-MEMORY.md).
+
+## EGA colour in 0.7.5dev10
+
+The direct browser now displays **16 colours at 640×350** on a colour EGA adapter with at least 128 KiB of video RAM. It draws text, links and GIFs in colour without Nano-X. WebNX continues to use the display mode provided by its Nano-X server.
+
+The welcome logo is black and white. To check the full palette, open **Colour demo** from the welcome page or run this command on the ELKS console.
+
+```sh
+web -video ega /lib/web/color.htm
+```
+
+Use `web -video auto` to select a detected adapter, or `web -video ega-mono` to save image memory. CGA remains monochrome. We verified direct EGA colour in [MartyPC](https://github.com/dbalsom/martypc) and tested both dev10 browsers on a physical Amstrad PPC using CGA.
+
+## Page loading speed
+
+On the same local page with two GIFs, dev10 cut loading time by **33% for `web`** and **25% for `webnx`** compared with dev8. The first split build (dev9) retained dev8’s GIF optimisations. Both browsers now decode solid areas and scale half-width images faster. On the first page, `web` displays text while images load. WebNX waits for the images to limit redraws.
+
+| Browser and page | dev8 | dev9 | dev10 | Time saved vs dev8 | Time saved vs dev9 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `web` · Same two GIFs | 42.9 s | 42.9 s | 28.9 s | 33% | 33% |
+| `webnx` · Same two GIFs | 84.4 s | 84.4 s | 63.2 s | 25% | 25% |
+| `web` · Welcome page | 73.4 s | 37.2 s | 21.6 s | 71% | 42% |
+| `webnx` · Welcome page | 140.0 s | 64.5 s | 52.0 s | 63% | 19% |
+
+The two-GIF test used identical HTML and images across all three builds. Each browser produced the same final pixels in every version. The welcome page also benefited from the split. Each browser now loads one logo and a shorter page.
+
+We averaged two runs per test in MartyPC emulating an IBM XT 5160 with 640 KiB RAM, CGA and ELKS 0.9.2. We timed local pages from the address bar appearing in `web` or the window title appearing in `webnx` until the visible page finished drawing. Screenshots were sampled about every 1–2 seconds. Compare versions within each row because the browsers have different starting points and window sizes.
 
 ## Earlier combined builds
 
@@ -66,7 +93,7 @@ HTTPedia displayed on the PPC 512 during 0.3-dev1 hardware testing. Photograph b
 
 ### Amstrad PPC 512 — ATI EGA Wonder 800 / WebNX
 
-Physical PPC testing with **PicoMEM 2 expanding conventional RAM to 640 KB**, an external **ATI EGA Wonder 800** and an **MCE2HDMI** adapter. WebNX uses a separate Nano-X server built for **640×350, 16-colour EGA**, on ELKS 0.9.2 in real mode. Online FrogFind with its colour GIF and HTTPedia with images worked in this 0.7-based test setup. The direct `elksweb` EGA renderer remains monochrome.
+Physical PPC testing with **PicoMEM 2 expanding conventional RAM to 640 KB**, an external **ATI EGA Wonder 800** and an **MCE2HDMI** adapter. WebNX uses a separate Nano-X server built for **640×350, 16-colour EGA**, on ELKS 0.9.2 in real mode. Online FrogFind with its colour GIF and HTTPedia with images worked in this 0.7-based test setup. The direct browser used monochrome EGA in that build.
 
 **Memory settings used:** `buf=16` in `/bootopts` reduced disk buffers from 64 KB to 16 KB, freeing 48 KB after reboot at the cost of less disk caching. FTP and Telnet were stopped for browsing, with `ktcp` retained; `exec` avoided keeping an extra launcher shell resident. These are tested settings for this machine, not a stock 512 KB qualification. No EMS/XMS browser storage or new ELKS kernel patch was used.
 
@@ -112,14 +139,14 @@ The C++, networking, graphics-dependency and memory concerns raised in [the ELKS
 
 - **C and the native ELKS toolchain:** IA16 GCC and ELKS libc; no C++ runtime or OpenWatcom requirement.
 - **ELKS networking:** native sockets and the ELKS `ktcp` service; no DOS packet driver or mTCP dependency. Direct access is HTTP only.
-- **Direct graphics:** the browser draws directly to CGA, EGA, VGA or Tandy/PCjr video memory and uses ELKS console interfaces. Microwindows/Nano-X is not required.
+- **Direct graphics:** `web` draws directly to CGA, EGA, VGA or Tandy/PCjr video memory and uses ELKS console interfaces. Microwindows/Nano-X is not required.
 - **Bounded memory:** segmented storage, explicit document limits and a small disk-backed source cache. These choices reduce conventional-memory pressure but currently incur substantial CPU and disk costs.
 
 ## Tested configuration and requirements
 
 - An ELKS system with graphics-capable console interfaces and a working native network stack.
 - 8088-compatible processor target. Earlier candidates were exercised in 86Box with an Intel 8088 at 4.77 MHz and 640 KB RAM. The owner confirms the exact 0.1 executable runs on the standard HP 200LX and DS HP 200LX, with smoother scrolling reported on the standard HP. Installation identities were verified separately from those owner graphics reports. Exact-0.1 86Box welcome, scrolling and a normal-shell exit passed; an earlier cold-boot exit anomaly remains unresolved. See the release notes.
-- CGA 640×200, color EGA with at least 128 KB video RAM at 640×350, or VGA at 640×480. The direct CGA and EGA renderers remain monochrome; [WebNX can use a colour EGA Nano-X server](#amstrad-ppc-512--ati-ega-wonder-800--webnx). VGA uses 16 colours by default, with `-video vga-mono` retaining monochrome output. Mode selection and console restoration are exercised in QEMU and Windows 86Box; 0.1-specific results are recorded in the release notes. [CGA capture](docs/screenshots/frogfind-build004-cga-86box.png) · [EGA capture](docs/screenshots/frogfind-build004-ega-86box.png) · [VGA capture](docs/screenshots/frogfind-build004-vga-86box.png).
+- CGA 640×200 monochrome, colour EGA 640×350 with at least 128 KiB of video RAM, or VGA 640×480. In dev10, `web` defaults to 16 colours when you select EGA or VGA. Both adapters also support monochrome. [WebNX can use a colour EGA Nano-X server](#amstrad-ppc-512--ati-ega-wonder-800--webnx). Mode selection and console restoration are exercised in QEMU and Windows 86Box; 0.1-specific results are recorded in the release notes. [CGA capture](docs/screenshots/frogfind-build004-cga-86box.png) · [EGA capture](docs/screenshots/frogfind-build004-ega-86box.png) · [VGA capture](docs/screenshots/frogfind-build004-vga-86box.png).
 - Tandy 1000 or expanded PCjr built-in video at 320×200 in 16 colours, on an ELKS kernel that reserves the video memory at boot: the Tandy branch with `tandyvideo=1` in `/bootopts`, or the matched PCjr kernel and bootloader. ELKSWeb asks the kernel (`MEM_GETTANDY`/`MEM_GETPCJR` on `/dev/kmem`) and offers the mode only when the reservation is confirmed. The kernel must also have medium-model executables enabled (`CONFIG_EXEC_MMODEL`, on in the stock configurations).
 - A writable `/tmp` for page caching.
 - Keyboard navigation and serial-mouse input; 0.3-dev1 mouse movement and clicking passed user checks on the PPC 512 and HP 200LX DS. PS/2 coverage remains limited.
@@ -141,7 +168,7 @@ Serial-mouse setup uses the same settings as the PPC 512, with the HP's cooked-k
 
 ## Current features
 
-HTTP and local HTML/text files, relative links, redirects, anchors, scrolling, forms, tables, lists, GIF images (monochrome, or 16 colours on VGA and Tandy/PCjr displays) and binary downloads. On the colour display, `<body bgcolor text link>` and `<font color>` are honoured with the nearest of the 16 fixed colours. PNG/JPEG dimensions are recognized for layout, but their pixels are not decoded. JPEG decoding is outside the current scope and is likely to remain outside future releases, similar to MicroWeb. Features have differing levels of test coverage; see [tests](tests/README.md).
+HTTP and local HTML/text files, relative links, redirects, anchors, scrolling, forms, tables, lists, GIF images (monochrome or 16 colours on VGA, Tandy/PCjr and, from dev10, direct EGA) and binary downloads. On colour displays, `<body bgcolor text link>` and `<font color>` are honoured with the nearest of the 16 fixed colours. PNG/JPEG dimensions are recognized for layout, but their pixels are not decoded. JPEG decoding is outside the current scope and is likely to remain outside future releases, similar to MicroWeb. Features have differing levels of test coverage; see [tests](tests/README.md).
 
 ## Colour support in 0.5
 
@@ -153,7 +180,7 @@ The photos below show his **0.5dev2** test of the colour welcome page and palett
 
 <img src="docs/screenshots/colour/astrobleem-colour-demo.png" alt="Astrobleem’s photograph of ELKSWeb 0.5dev2 showing all sixteen colours and keyboard help" width="400">
 
-Tandy/PCjr colour mode needs the matching [Tandy kernel](https://github.com/astrobleem/elks/blob/tandy-video-v0.9.2/Documentation/tandy-video.txt) with `tandyvideo=1`, or the matched [PCjr kernel and bootloader](https://github.com/astrobleem/elks/blob/pcjr-video-v0.9.2/Documentation/pcjr-video.txt). The browser package does not install these system components. Direct CGA and EGA output remains monochrome, including the original PPC and HP 200LX configurations; see the later [PPC EGA WebNX test](#amstrad-ppc-512--ati-ega-wonder-800--webnx) for colour through Nano-X. VGA colour uses standard mode 12h video memory and needs no Tandy/PCjr reservation. The contribution has host and emulator checks, including an 8088 instruction audit and 86Box runtime evidence. Exact-candidate validation is recorded in the packaged VALIDATION.json; physical VGA and HP/PPC candidate qualification remain open.
+Tandy/PCjr colour mode needs the matching [Tandy kernel](https://github.com/astrobleem/elks/blob/tandy-video-v0.9.2/Documentation/tandy-video.txt) with `tandyvideo=1`, or the matched [PCjr kernel and bootloader](https://github.com/astrobleem/elks/blob/pcjr-video-v0.9.2/Documentation/pcjr-video.txt). The browser package does not install these system components. In 0.5, direct CGA and EGA output was monochrome. The later [PPC EGA WebNX test](#amstrad-ppc-512--ati-ega-wonder-800--webnx) shows colour through Nano-X. VGA colour uses standard mode 12h video memory and needs no Tandy/PCjr reservation. The contribution has host and emulator checks, including an 8088 instruction audit and 86Box runtime evidence. Exact-candidate validation is recorded in the packaged VALIDATION.json; physical VGA and HP/PPC candidate qualification remain open.
 
 0.5 also retains the dev2 speed improvements: controlled PPC measurements reduced first-frame startup from **6.21 to 4.97 seconds**, and earlier GIF/text changes reduced complete welcome loading from **60.44 to 46.59 seconds**. These use instrumented candidates and fixed content, rather than final-release live Internet timings; see [methods and results](docs/PERFORMANCE-0.5.md).
 
@@ -168,9 +195,6 @@ Tandy/PCjr colour mode needs the matching [Tandy kernel](https://github.com/astr
 
 ## Future enhancements
 
-0.5 introduced experimental Tandy/PCjr colour. 0.6dev1 adds VGA colour while retaining the monochrome modes. Follow-up work includes:
-
-- **Direct EGA colour GIF rendering**, while retaining monochrome CGA and HP 200LX output. This requires palette-aware image storage, video-plane drawing, scrolling and cursor handling, plus work to fit the 64 KB code-segment limit. The blue logo artwork is prepared for this future work; it is not the installed 0.1 logo.
 - **Faster page loading and rendering**, with measured reductions in CPU, disk and memory use.
 - **Broader compatibility testing**, including additional ELKS systems, physical 8088 machines and display adapters, and investigation of the remaining 86Box cold-boot exit anomaly.
 - **HTML and input improvements**, including form controls, accented text and clearer handling of document limits.
@@ -198,13 +222,18 @@ These navigation shortcuts apply to normal page browsing. In an address or text 
 
 ## Command-line options
 
+The **0.7.5dev10 nightlies** accept the following options.
+
 ```text
-web [-video cga|ega|vga|vga-mono|tandy|pcjr] [-invert] [-noimages] [http://URL or local-file]
+web [-video auto|cga|ega|ega-mono|vga|vga-mono|tandy|pcjr] [-invert] [-noimages] [URL or file]
+webnx [-video nanox|pc98] [-invert] [-noimages] [URL or file]
 ```
 
-Without `-video`, ELKSWeb displays a text-console selector before entering graphics. Choose 1, 2, 3 or 5 (VGA monochrome) and press Enter; Enter alone selects CGA, and Q followed by Enter quits. Only detected modes are listed. `-video cga`, `-video ega` or `-video vga` bypasses the selector; unsupported modes fail without changing graphics or console settings.
+Without `-video`, `web` lists the modes detected on the console. Choose `1` for CGA, `2` for EGA colour, `3` for VGA colour, `5` for VGA monochrome or `6` for EGA monochrome. Press Enter to confirm or Q then Enter to quit. Enter alone selects CGA unless the kernel has reserved Tandy or PCjr video memory.
 
-When the kernel confirms a Tandy or PCjr video reservation the selector also lists `4`, the 320×200 16-colour mode, and Enter alone selects it. `-video tandy` and `-video pcjr` are the same mode. The console welcome page links to `/lib/web/color.htm` for colour demonstrations. Colour images are stored at four bits per pixel, reduced while decoding to fit 616 pixels on VGA or 304 pixels on Tandy/PCjr, with a 200-row storage limit. Decoded pixel buffers are capped at 80 KB per page; transparency masks, compressed input and decoder working memory are additional. Images are retried at lower resolutions when memory is short, but can still become placeholders if all attempts fail.
+`web -video auto` skips the menu and checks for VGA, EGA, Tandy/PCjr and CGA in that order. It selects the first supported mode. You can also request a mode explicitly. The browser rejects unsupported modes before switching to graphics.
+
+When the kernel confirms a Tandy or PCjr video reservation the selector also lists `4`, the 320×200 16-colour mode, and Enter alone selects it. `-video tandy` and `-video pcjr` are the same mode. The console welcome page links to `/lib/web/color.htm` for colour demonstrations. Colour images are stored at four bits per pixel, reduced while decoding to fit 616 pixels on EGA or VGA or 304 pixels on Tandy/PCjr, with a 200-row storage limit. Decoded pixel buffers are capped at 80 KB per page; transparency masks, compressed input and decoder working memory are additional. Images are retried at lower resolutions when memory is short, but can still become placeholders if all attempts fail.
 
 Keyboard notes for these machines: the PCjr kernel reads keys through the BIOS, so ELKSWeb uses translated keys there automatically. On a Tandy the original 90-key keyboard's arrow and Home scan codes are accepted as well as the XT ones; set `ELKSWEB_KEYBOARD=xt` to disable that, or `ELKSWEB_KEYBOARD=tandy` to force it.
 
