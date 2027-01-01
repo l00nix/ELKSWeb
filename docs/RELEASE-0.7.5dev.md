@@ -55,6 +55,19 @@ The physical PPC 512 in CGA mode displayed the FrogFind GIF and placeholder in a
 
 Dev5 passed 412 host browser tests, 26 platform tests, the Nano-X event, text and image suites, and both 8086 ISA audits. CGA and EGA QEMU checks displayed a real GIF beside an image placeholder, preserved the window/fullscreen toggle and returned to the desktop. Native CGA QEMU rendered and scrolled the same mixed page and returned to the shell.
 
+### CompuADD colour GIF redraw benchmark
+
+Physical CompuADD 316s 386 (16 MHz), using the same existing ELKS boot configuration and HWVGA Nano-X server for both browser builds. The offline benchmark draws four synthetic GIF fixtures three times per version and reports median times in milliseconds. Drawing includes a synchronous Nano-X server fence; decoding is measured separately. No network requests are involved.
+
+| Fixture | Dev5 draw (ms) | Dev8 draw (ms) | Speedup | Dev5 / dev8 decode (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| Flat | 1200 | 100 | 12.0× | 1020 / 1020 |
+| Bands | 450 | 150 | 3.0× | 1040 / 1040 |
+| Checkerboard | 82440 | 1810 | 45.5× | 1010 / 1010 |
+| Noisy | 78260 | 9590 | 8.2× | 1400 / 1400 |
+
+The physical run completed and returned to the shell. The unchanged decode times isolate the improvement to rendering, including server completion. The equivalent emulated comparison also checked the rendered fixtures for exact pixel equality. These figures are for local GIF redraws, not page downloads, whole-browser performance, or other hardware; the physical Tandy comparison is still pending.
+
 ### PPC placeholder benchmark
 
 Physical Amstrad PPC 512 with PicoMEM 2, CGA 640 x 200, with the existing 640 KiB plus 64 KiB UMB profile. Networking stayed active while FTP and Telnet were stopped for the test. The same instrumented binary per renderer alternated the original and new border code on a local page with two 152 x 51 placeholders. Each timing is the mean of two runs per path; first-page timing begins after platform initialization and ends after completed painting, and the second timing covers six cached page redraws. Nano-X timings include a synchronous server round trip at each measurement boundary.
