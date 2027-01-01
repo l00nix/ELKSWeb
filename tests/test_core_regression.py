@@ -83,6 +83,27 @@ class Core(unittest.TestCase):
         return r,out.value,error.value,final.value
     def runs(self):
         return [(C.string_at(LIB.qa_run_data(i),LIB.qa_run_length(i)),LIB.qa_style(i),LIB.qa_y(i)) for i in range(LIB.qa_runs()) if LIB.qa_run_kind(i)==0]
+    def test_ega_logo_height_is_local_and_opt_in(self):
+        for name in ('ew_screen_height', 'ew_pixel_aspect', 'ew_color'):
+            field=C.c_int.in_dll(LIB, name)
+            self.addCleanup(setattr, field, 'value', field.value)
+        def sizes(data, base):
+            LIB.ew_parse(data, base)
+            return [(LIB.qa_run_length(i), LIB.qa_run_width_field(i))
+                    for i in range(LIB.qa_runs()) if LIB.qa_run_kind(i)==5]
+        welcome=(HERE.parent/'share/welcome.htm').read_bytes()
+        demo=(HERE.parent/'share/color.htm').read_bytes()
+        for rows,aspect,color,h in [(350,1,1,39),(350,1,0,39),(480,1,1,54),
+                                    (200,2,0,27),(200,1,1,54)]:
+            C.c_int.in_dll(LIB,'ew_screen_height').value=rows
+            C.c_int.in_dll(LIB,'ew_pixel_aspect').value=aspect
+            C.c_int.in_dll(LIB,'ew_color').value=color
+            self.assertEqual(sizes(welcome,b'/lib/web/welcome.htm'),[(160,h)])
+            if rows==350:
+                self.assertEqual(sizes(demo,b'file:///lib/web/color.htm'),[(160,39),(288,36)])
+                self.assertEqual(sizes(welcome,b'http://host/a.htm'),[(160,54)])
+                self.assertEqual(sizes(b'<img src="x" width="160" height="54">',b'/a.htm'),[(160,54)])
+
     def test_welcome_logo_follows_display_mode(self):
         page=(HERE.parent/'share/welcome.htm').read_bytes()
         def image_urls(data,base):
@@ -94,6 +115,8 @@ class Core(unittest.TestCase):
         for mode in (0,1,0):
             color.value=mode
             expected=b'/lib/web/elkswebc.gif' if mode else b'/lib/web/elksweb.gif'
+            self.assertEqual(image_urls((HERE.parent/'share/color.htm').read_bytes(),
+                                        b'/lib/web/color.htm'),[expected,b'/lib/web/chart.gif'])
             for prefix in (b'',b'file:',b'file://'):
                 self.assertEqual(image_urls(page,prefix+b'/lib/web/welcome.htm'),[prefix+expected if prefix==b'file://' else expected])
         color.value=1

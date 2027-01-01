@@ -157,11 +157,22 @@ class ColorGif(unittest.TestCase):
         pixels, mask = self.decode(data, 640, 200)
         self.assertIsNone(mask)
         self.assertEqual((len(pixels[0]), len(pixels)), (160, 54))
-        self.assertGreater(len(set().union(*pixels)), 2)
+        self.assertEqual(set().union(*pixels), {1, 6, 14, 15})
+        self.assertEqual({p for row in pixels for p in row[:37]}, {6, 14, 15})
+        self.assertEqual({p for row in pixels for p in row[110:]}, {6, 14, 15})
         for page in ('welcome.htm', 'color.htm'):
             tag = next(line for line in (ROOT/'share'/page).read_text().splitlines()
                        if 'elkswebc.gif' in line)
             self.assertIn('width="160" height="54"', tag)
+
+    def test_monochrome_logo_preserves_the_colour_silhouette(self):
+        data = (ROOT/'share/elksweb.gif').read_bytes()
+        self.assertLessEqual(len(data), 1024)
+        mono, mask = self.decode(data, 640, 200)
+        self.assertIsNone(mask)
+        self.assertEqual(set().union(*mono), {0, 15})
+        colour, _ = self.decode((ROOT/'share/elkswebc.gif').read_bytes(), 640, 200)
+        self.assertEqual(mono, [[0 if p in (1, 14) else 15 for p in row] for row in colour])
 
     def test_long_runs_across_odd_rows_and_interlace_passes(self):
         image = indexed(301, 97, RGBI, lambda x, y: (y//9 if x != 55 else 15))
