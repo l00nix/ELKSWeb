@@ -18,7 +18,8 @@ static int desktop_w, desktop_h, window_w, window_h;
 static int resize_w, resize_h, windowed, mapped, wait_for_frame;
 #define MIN_WINDOW_W 240
 #define MIN_WINDOW_H 120
-static GR_GC_ID gc;
+static GR_GC_ID gc, opaque_gc;
+static int opaque_attempted;
 static int clip_right, clip_top, clip_bottom, color = -1;
 static int exposed, closed, pending_mouse;
 static const char *error;
@@ -190,6 +191,8 @@ int ew_platform_init(const char *mode)
     window_w = desktop_w * 3 / 4;
     window_h = desktop_h * 3 / 4;
     ew_color = info.ncolors >= 16;
+    opaque_gc = 0;
+    opaque_attempted = 0;
     gc = GrNewGC();
     if (!gc || !set_window(1)) {
         error = "cannot create Nano-X window";
@@ -208,6 +211,8 @@ const char *ew_platform_error(void)
 void ew_platform_shutdown(void)
 {
     close_connection();
+    opaque_gc = 0;
+    opaque_attempted = 0;
     window = retiring = 0;
     mapped = 0;
 }
@@ -377,6 +382,50 @@ void ew_rect(int x, int y, int width, int height, int ink)
     if (right >= 0 && right < ew_screen_width) ew_vline((int)right, y, height, ink);
 }
 
+/* A monochrome row with no holes can use the standard opaque bitmap
+ * operation. The separate GC preserves transparency for text and masks. */
+static int full_mask(const unsigned char *mask, unsigned bit, int width)
+{
+    unsigned n=width;
+    if (!mask) return 1;
+    mask += bit>>3;
+    bit &= 7;
+    while(n) {
+        unsigned count=8-bit, bits;
+        if(count>n) count=n;
+        bits=(0xffU >> bit) & (0xffU << (8-bit-count));
+        if((*mask & bits)!=bits) return 0;
+        n-=count; ++mask; bit=0;
+    }
+    return 1;
+}
+
+static int opaque_row(int x,int y,const unsigned char *line,
+                      const unsigned char *mask,unsigned bit,int width,int inverse,
+                      GR_BITMAP *bitmap)
+{
+    int i;
+    if (!full_mask(mask,bit,width)) return 0;
+    if (!opaque_attempted) {
+        opaque_attempted=1;
+        opaque_gc=GrNewGC();
+        if(opaque_gc) {
+            GrSetGCForeground(opaque_gc,palette[ew_color ? 1 : 15]);
+            GrSetGCBackground(opaque_gc,palette[0]);
+            GrSetGCUseBackground(opaque_gc,GR_TRUE);
+        }
+    }
+    if (!opaque_gc) return 0;
+    memset(bitmap,0,((width+15)/16)*sizeof(*bitmap));
+    for(i=0;i<width;++i) {
+        unsigned b=bit+i, m=0x80U>>(b&7);
+        if(!!(line[b>>3]&m)^!!inverse)
+            bitmap[i>>4]|=0x8000U>>(i&15);
+    }
+    GrBitmap(window,opaque_gc,x,y,width,1,bitmap);
+    return 1;
+}
+
 void ew_row1(int x, int y, const unsigned char *line, const unsigned char *mask,
              unsigned bit, int width, int inverse)
 {
@@ -385,6 +434,7 @@ void ew_row1(int x, int y, const unsigned char *line, const unsigned char *mask,
     if (width <= 0 || x >= clip_right || y < clip_top || y >= clip_bottom) return;
     if (x < 0) { if (x <= -width) return; bit += (unsigned)-x; width += x; x = 0; }
     if (width > clip_right-x) width = clip_right-x;
+    if (opaque_row(x,y,line,mask,bit,width,inverse,bitmap)) return;
     for (ink = 0; ink <= 1; ++ink) {
         memset(bitmap, 0, ((width+15)/16)*sizeof(*bitmap));
         count = 0;

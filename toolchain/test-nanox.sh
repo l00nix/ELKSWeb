@@ -25,3 +25,4 @@ done
     platform/tests/nanox_image_test.c platform/elks_nanox.c font/font.c font/body_font.c image/gif.c \
     "$discard" -o "$out/nanox_image_test"
 "$out/nanox_image_test"
+"$out/nanox_image_test" no-opaque-gc
