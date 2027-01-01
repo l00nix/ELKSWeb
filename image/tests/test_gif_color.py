@@ -151,6 +151,18 @@ class ColorGif(unittest.TestCase):
         self.lib.ew_gif_free(C.byref(image))
         return pixels, opacity
 
+    def test_welcome_logo_fits_one_kib_and_draws_at_native_size(self):
+        data = (ROOT/'share/elkswebc.gif').read_bytes()
+        self.assertLessEqual(len(data), 1024)
+        pixels, mask = self.decode(data, 640, 200)
+        self.assertIsNone(mask)
+        self.assertEqual((len(pixels[0]), len(pixels)), (160, 54))
+        self.assertGreater(len(set().union(*pixels)), 2)
+        for page in ('welcome.htm', 'color.htm'):
+            tag = next(line for line in (ROOT/'share'/page).read_text().splitlines()
+                       if 'elkswebc.gif' in line)
+            self.assertIn('width="160" height="54"', tag)
+
     def test_long_runs_across_odd_rows_and_interlace_passes(self):
         image = indexed(301, 97, RGBI, lambda x, y: (y//9 if x != 55 else 15))
         for interlace in (False, True):

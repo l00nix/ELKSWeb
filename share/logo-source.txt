@@ -10,9 +10,11 @@ Runtime asset: elksweb.gif, resized and encoded as a two-colour static GIF
 for the browser's monochrome displays. No animation or external font needed.
 Distributed under GPL-2.0-or-later, as is ELKSWeb; see COPYING.
 
-Colour start page: elkswebc.gif is artwork/elksweb-wordmark-blue-gold.png
-resized to 304 pixels wide and reduced to 48 colours; chart.gif is a generated
-swatch of the sixteen IBM RGBI colours.
+The colour logo elkswebc.gif comes from artwork/elksweb-wordmark-blue-gold.png.
+It stores the 160x54 welcome pixels rendered by ELKSWeb 0.7.5dev11 from its
+304x101 GIF (commit 9654f52). The seven used IBM RGBI colours are stored
+directly so the browser can draw the logo at native size.
+The chart.gif swatch shows all sixteen IBM RGBI colours.
 
 WebNX: share/nanox/webnx.gif is the 303x101 transparent GIF contributed by
 astrobleem in PR #6 (commit dcf132ac17e9aa014546c0378661658e6364c805).
