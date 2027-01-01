@@ -76,7 +76,7 @@ def main():
             return status, result
 
         cases = 0
-        for width, height, colors in [(1, 1, 2), (9, 7, 2), (32, 31, 4),
+        for width, height, colors in [(1, 1, 2), (301, 97, 1), (9, 7, 2), (32, 31, 4),
                                        (128, 128, 256), (256, 256, 2), (640, 480, 2)]:
             for interlaced in (False, True):
                 for transparent in (None, 0):

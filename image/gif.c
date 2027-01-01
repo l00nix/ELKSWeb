@@ -230,6 +230,10 @@ static void emit_color(struct reader *r, struct ew_gif *out,
         out->opacity[r->opacity_offset + (x >> 3)] |= 0x80U >> (x & 7);
 }
 
+/* Prefix codes need only 12 bits. For a single-colour string store its
+ * length instead, avoiding a far dictionary walk and a stack round trip. */
+#define GIF_RUN 0x8000U
+
 #ifdef __ia16__
 /* ia16 GCC 6.3's loop optimizer ICEs on the far dictionary access below.
  * Keep the workaround confined to decoding; ordinary -Os remains enabled.
@@ -244,7 +248,7 @@ static int decode_pixels(struct reader *r, struct ew_gif *out,
 {
     static const unsigned char starts[4] = {0,4,2,1}, steps[4] = {8,8,4,2};
     int minimum = byte_read(r), code, previous = -1, first = 0, original;
-    unsigned clear, end, available, bits, depth, x = 0, y = 0, pass = 0;
+    unsigned clear, end, available, bits, depth, repeat, x = 0, y = 0, pass = 0;
     unsigned long produced = 0, expected = (unsigned long)width * height;
     /* One monochrome row in near memory avoids a far read/modify/write and
      * a stride multiplication for every decoded pixel. Only the frame's
@@ -284,6 +288,7 @@ static int decode_pixels(struct reader *r, struct ew_gif *out,
         if ((unsigned)code > available || code >= 4096) return EW_GIF_BAD_DATA;
         original = code;
         depth = 0;
+        repeat = 1;
         if ((unsigned)code == available) {
             if (previous < 0) return EW_GIF_BAD_DATA;
             stack[depth++] = (unsigned char)first;
@@ -292,14 +297,23 @@ static int decode_pixels(struct reader *r, struct ew_gif *out,
         while ((unsigned)code >= clear) {
             if ((unsigned)code <= end || (unsigned)code >= available || depth >= 4095)
                 return EW_GIF_BAD_DATA;
+            unsigned parent = prefix[code];
+            if (parent & GIF_RUN) {
+                repeat = parent & (GIF_RUN - 1);
+                code = suffix[code];
+                break;
+            }
             stack[depth++] = suffix[code];
-            code = prefix[code];
+            code = parent;
         }
         first = code;
-        stack[depth++] = (unsigned char)first;
-        while (depth) {
-            unsigned char index = stack[--depth];
-            if (produced >= expected || index >= colors) return EW_GIF_BAD_DATA;
+        produced += repeat + depth;
+        if (produced > expected) return EW_GIF_BAD_DATA;
+        for (;;) {
+            unsigned char index = (unsigned char)code;
+            unsigned span = width - x;
+            if (index >= colors) return EW_GIF_BAD_DATA;
+            if (span > repeat) span = repeat;
             if (!r->color) {
                 if (!x) {
                     row_offset = (top + y) * out->stride;
@@ -310,16 +324,38 @@ static int decode_pixels(struct reader *r, struct ew_gif *out,
                     row_byte = row_first; row_mask = 0x80U >> (left & 7);
                     row_threshold = threshold + ((((top + y) >> r->dither_shift) & 3) << 2);
                 }
-                if (gray[index] > row_threshold[(left + x) & 3]) row_bits[row_byte] |= row_mask;
-                else row_bits[row_byte] &= ~row_mask;
-                if (index != transparent && out->opacity) row_opacity[row_byte] |= row_mask;
-                row_mask >>= 1;
-                if (!row_mask) { row_mask = 128; ++row_byte; }
-            } else if (!r->skip_row)
-                emit_color(r, out, color,
-                           left + x, index, index != transparent);
-            ++produced;
-            if (++x == width) {
+                if (span >= 8 && row_mask == 128 && (gray[index] <= 7 || gray[index] > 247)) {
+                    /* Whole bytes below/above every dither threshold. */
+                    n = span >> 3;
+                    memset(row_bits + row_byte, gray[index] > 247 ? 255 : 0, n);
+                    if (index != transparent && out->opacity)
+                        memset(row_opacity + row_byte, 255, n);
+                    row_byte += n;
+                    span = n << 3;
+                } else {
+                    span = 1;
+                    if (gray[index] > row_threshold[(left + x) & 3]) row_bits[row_byte] |= row_mask;
+                    else row_bits[row_byte] &= ~row_mask;
+                    if (index != transparent && out->opacity) row_opacity[row_byte] |= row_mask;
+                    row_mask >>= 1;
+                    if (!row_mask) { row_mask = 128; ++row_byte; }
+                }
+            } else if (!r->skip_row) {
+                if (span >= 2 && !((left + x) & 1) && r->identity &&
+                    !out->opacity && !color->mix[index]) {
+                    unsigned char value = (color->pair[index] >> 4) * 17;
+                    unsigned char EW_GIF_FAR *dst = out->pixels + r->row_offset + ((left + x) >> 1);
+                    n = span >> 1;
+                    span = n << 1;
+                    while (n--) *dst++ = value;
+                } else {
+                    span = 1;
+                    emit_color(r, out, color, left + x, index, index != transparent);
+                }
+            }
+            repeat -= span;
+            x += span;
+            if (x == width) {
                 if (!r->color)
                     for (n = row_first; n < row_end; ++n) {
                         out->pixels[row_offset + n] = row_bits[n];
@@ -333,9 +369,18 @@ static int decode_pixels(struct reader *r, struct ew_gif *out,
                 }
                 if (r->color) color_row(r, out, y < height ? top + y : 65535U);
             }
+            if (!repeat) {
+                if (!depth) break;
+                code = stack[--depth];
+                repeat = 1;
+            }
         }
         if (previous >= 0 && available < 4096) {
-            prefix[available] = (uint16_t)previous;
+            unsigned parent = previous;
+            if (previous == first) parent = GIF_RUN | 2;
+            else if (parent >= clear && (prefix[parent] & GIF_RUN) && suffix[parent] == first)
+                parent = prefix[parent] + 1;
+            prefix[available] = (uint16_t)parent;
             suffix[available] = (unsigned char)first;
             if (++available == (1U << bits) && bits < 12) ++bits;
         }

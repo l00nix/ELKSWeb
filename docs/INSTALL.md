@@ -173,6 +173,7 @@ Use F6 or Ctrl-L to edit the address, Tab and Enter to follow links, Page Up/Pag
 - **Cannot execute:** confirm this is a compatible ELKS installation, the binary transfer was byte-preserving, and you downloaded the executable rather than a GitHub HTML page or source archive.
 - **Welcome page or logo missing:** check `/lib/elksweb/welcome.htm` and `/lib/elksweb/elksweb.gif`. Those files are in the runtime package, not in the standalone binary.
 - **Local pages work but websites do not:** check ELKS networking, DNS and `ktcp`; use an `http://` URL. Native HTTPS is not supported.
+- From 0.7.5dev10, `web -video auto` selects a detected adapter. Use `-video ega` for 16 colours or `-video ega-mono` for monochrome. Open `/lib/web/color.htm` to check the palette.
 - **Only CGA appears:** the selector only lists detected supported modes. EGA requires a supported colour adapter and at least 128 KB video RAM.
 - **Exit does not return normally:** an unresolved cold-boot 86Box exit anomaly is recorded in [8088 validation](8088-VALIDATION.md). The subsequent normal-shell repeat passed, but the original cause is not established. Include your ELKS build, emulator/machine, display mode and startup steps when reporting it.
 

@@ -1,4 +1,4 @@
-/* ELKSWeb CGA/EGA monochrome and VGA/Tandy/PCjr 16-colour framebuffer and
+/* ELKSWeb CGA monochrome and EGA/VGA/Tandy/PCjr 16-colour framebuffer and
  * console backend, using the native ia16 ABI.
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
@@ -116,12 +116,11 @@ static int video_choose(const char *name, unsigned caps)
     if (!name) {
         console_puts("ELKSWeb " EW_VERSION " display:\n");
         if (caps&1) console_puts(caps&8 ? "  1 CGA 640x200 monochrome\n" : "  1 CGA 640x200 (default)\n");
-        if (caps&2) console_puts("  2 EGA 640x350\n");
+        if (caps&2) console_puts("  2 EGA 640x350 16 colors\n  6 EGA 640x350 monochrome\n");
         if (caps&4) console_puts("  3 VGA 640x480 16 colors\n  5 VGA 640x480 monochrome\n");
         if (caps&8) console_puts(color_segment==0x1800 ? "  4 PCjr 320x200 16 colors (default)\n" :
                          "  4 Tandy 320x200 16 colors (default)\n");
-        console_puts(caps&8 ? "Select a listed mode or Q to quit, then press Enter: " :
-              "Select 1/2/3/5 or Q to quit, then press Enter: ");
+        console_puts("Select a listed mode or Q to quit, then press Enter: ");
         /* ELKS canonical editing applies within one read, so read the whole
          * selection before entering raw mode. Reject and drain long lines. */
         n = read(console_fd,choice,sizeof(choice));
@@ -132,19 +131,24 @@ static int video_choose(const char *name, unsigned caps)
         } else if (n > 2) choice[0] = 0;
         if (choice[0]=='q' || choice[0]=='Q' || choice[0]==27) return 0;
         name=choice[0]=='\n' ? (caps&8 ? "tandy" : "cga") : choice[0]=='1' ? "cga" :
-             choice[0]=='2' ? "ega" : choice[0]=='3' ? "vga" : choice[0]=='4' ? "tandy" : choice[0]=='5' ? "vga-mono" : "";
+             choice[0]=='2' ? "ega" : choice[0]=='3' ? "vga" : choice[0]=='4' ? "tandy" :
+             choice[0]=='5' ? "vga-mono" : choice[0]=='6' ? "ega-mono" : "";
     }
-    mode=!strcmp(name,"cga") ? EW_VIDEO_CGA : !strcmp(name,"ega") ? EW_VIDEO_EGA :
+    if (!strcmp(name,"auto"))
+        name=caps&4 ? "vga" : caps&2 ? "ega" : caps&8 ? "tandy" : "cga";
+    mode=!strcmp(name,"cga") ? EW_VIDEO_CGA :
+         (!strcmp(name,"ega") || !strcmp(name,"ega-mono")) ? EW_VIDEO_EGA :
          (!strcmp(name,"vga") || !strcmp(name,"vga-mono")) ? EW_VIDEO_VGA :
          !strcmp(name,"tandy") || !strcmp(name,"pcjr") ? EW_VIDEO_TANDY : -1;
-    last_error="Unknown display: choose cga, ega, vga, vga-mono, tandy or pcjr";
+    last_error="Unknown display: choose auto, cga, ega, ega-mono, vga, vga-mono, tandy or pcjr";
     if (mode<0) return -1;
     last_error=mode==EW_VIDEO_TANDY ?
         "Color needs the Tandy (tandyvideo=1) or PCjr kernel video reservation" :
         "Requested graphics mode is unavailable on this adapter";
     if (!(caps&(mode==EW_VIDEO_CGA ? 1 : mode==EW_VIDEO_EGA ? 2 :
                 mode==EW_VIDEO_VGA ? 4 : 8))) return -1;
-    planar_color=mode==EW_VIDEO_VGA && strcmp(name,"vga-mono");
+    planar_color=(mode==EW_VIDEO_EGA && strcmp(name,"ega-mono")) ||
+                 (mode==EW_VIDEO_VGA && strcmp(name,"vga-mono"));
     return mode;
 }
 

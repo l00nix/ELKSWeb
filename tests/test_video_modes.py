@@ -121,7 +121,7 @@ unsigned ew_test_bios_video(unsigned ax,unsigned *bx) {
  return ax;
 }
 void ew_test_video_register(unsigned port,unsigned value) {
- assert(port_count<8 || current_mode==18);if(port_count<8){port_numbers[port_count]=port;port_values[port_count]=value;}++port_count;
+ assert(port_count<8 || current_mode==18 || current_mode==16);if(port_count<8){port_numbers[port_count]=port;port_values[port_count]=value;}++port_count;
 }
 void ew_test_copy_video_row(unsigned to,unsigned from,unsigned count) {
  memmove(test_planar+to,test_planar+from,count);
@@ -198,7 +198,7 @@ static void drawing(const char *mode,int height) {
 int main(int argc,char **argv) {
  const char *which;assert(argc==2);which=argv[1];setup();
  if(!strcmp(which,"cga"))drawing("cga",200);
- else if(!strcmp(which,"ega")){adapter=2;drawing("ega",350);}
+ else if(!strcmp(which,"ega")){adapter=2;drawing("ega-mono",350);}
  else if(!strcmp(which,"vga"))drawing("vga-mono",480);
  else if(!strcmp(which,"reject")) {
   adapter=0;assert(ew_platform_init("vga")==-1);assert(strstr(ew_platform_error(),"unavailable"));untouched();
@@ -235,7 +235,8 @@ int main(int argc,char **argv) {
  }
  else if(!strcmp(which,"cancel")) {input="q\n";assert(ew_platform_init(0)==1);untouched();}
  else if(!strcmp(which,"nonterminal")) {terminal=0;input="1\n";assert(!ew_platform_init(0));assert(prompt_bytes);ew_platform_shutdown();restored();}
- else if(!strcmp(which,"prompt")) {input="2\n";assert(!ew_platform_init(0));assert(ew_screen_height==350);ew_platform_shutdown();restored();}
+ else if(!strcmp(which,"prompt")) {input="2\n";assert(!ew_platform_init(0));assert(ew_color && ew_screen_height==350);ew_platform_shutdown();restored();}
+ else if(!strcmp(which,"mono_prompt")) {adapter=2;input="6\n";assert(!ew_platform_init(0));assert(!ew_color && ew_screen_height==350);ew_platform_shutdown();restored();}
  else if(!strcmp(which,"backspace")) {input="2\b3\n";assert(!ew_platform_init(0));assert(ew_screen_height==480);ew_platform_shutdown();restored();}
  else if(!strcmp(which,"delete")) {input="3\1772\n";assert(!ew_platform_init(0));assert(ew_screen_height==350);ew_platform_shutdown();restored();}
  else if(!strcmp(which,"erase_default")) {input="3\b\n";assert(!ew_platform_init(0));assert(ew_screen_height==200);ew_platform_shutdown();restored();}
@@ -293,6 +294,7 @@ class VideoModes(unittest.TestCase):
     def test_bios_mode_failure_restores_console(self): self.run_case('failure')
     def test_menu_cancel_without_graphics(self): self.run_case('cancel')
     def test_menu_uses_graphics_keyboard_without_terminal_stdin(self): self.run_case('nonterminal')
+    def test_menu_selects_ega_mono(self): self.run_case('mono_prompt')
     def test_menu_selects_ega(self): self.run_case('prompt')
     def test_menu_backspace_reselects(self): self.run_case('backspace')
     def test_menu_delete_reselects(self): self.run_case('delete')

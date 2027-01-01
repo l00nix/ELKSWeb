@@ -151,6 +151,18 @@ class ColorGif(unittest.TestCase):
         self.lib.ew_gif_free(C.byref(image))
         return pixels, opacity
 
+    def test_long_runs_across_odd_rows_and_interlace_passes(self):
+        image = indexed(301, 97, RGBI, lambda x, y: (y//9 if x != 55 else 15))
+        for interlace in (False, True):
+            for transparent in (False, True):
+                options = {'transparency': 3} if transparent else {}
+                pixels, mask = self.decode(gif(image, interlace=interlace, **options))
+                for y, row in enumerate(pixels):
+                    expected = [15 if x == 55 else y//9 for x in range(301)]
+                    self.assertEqual(row, expected)
+                    if transparent:
+                        self.assertEqual(mask[y], [n != 3 for n in expected])
+
     def test_exact_palette_colors_are_never_dithered(self):
         image = indexed(64, 32, RGBI, lambda x, y: (x//4 + y) % 16)
         pixels, opacity = self.decode(gif(image))

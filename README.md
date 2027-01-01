@@ -66,7 +66,7 @@ HTTPedia displayed on the PPC 512 during 0.3-dev1 hardware testing. Photograph b
 
 ### Amstrad PPC 512 — ATI EGA Wonder 800 / WebNX
 
-Physical PPC testing with **PicoMEM 2 expanding conventional RAM to 640 KB**, an external **ATI EGA Wonder 800** and an **MCE2HDMI** adapter. WebNX uses a separate Nano-X server built for **640×350, 16-colour EGA**, on ELKS 0.9.2 in real mode. Online FrogFind with its colour GIF and HTTPedia with images worked in this 0.7-based test setup. The direct `elksweb` EGA renderer remains monochrome.
+Physical PPC testing with **PicoMEM 2 expanding conventional RAM to 640 KB**, an external **ATI EGA Wonder 800** and an **MCE2HDMI** adapter. WebNX uses a separate Nano-X server built for **640×350, 16-colour EGA**, on ELKS 0.9.2 in real mode. Online FrogFind with its colour GIF and HTTPedia with images worked in this 0.7-based test setup. The direct EGA renderer was monochrome in this test.
 
 **Memory settings used:** `buf=16` in `/bootopts` reduced disk buffers from 64 KB to 16 KB, freeing 48 KB after reboot at the cost of less disk caching. FTP and Telnet were stopped for browsing, with `ktcp` retained; `exec` avoided keeping an extra launcher shell resident. These are tested settings for this machine, not a stock 512 KB qualification. No EMS/XMS browser storage or new ELKS kernel patch was used.
 
@@ -119,7 +119,7 @@ The C++, networking, graphics-dependency and memory concerns raised in [the ELKS
 
 - An ELKS system with graphics-capable console interfaces and a working native network stack.
 - 8088-compatible processor target. Earlier candidates were exercised in 86Box with an Intel 8088 at 4.77 MHz and 640 KB RAM. The owner confirms the exact 0.1 executable runs on the standard HP 200LX and DS HP 200LX, with smoother scrolling reported on the standard HP. Installation identities were verified separately from those owner graphics reports. Exact-0.1 86Box welcome, scrolling and a normal-shell exit passed; an earlier cold-boot exit anomaly remains unresolved. See the release notes.
-- CGA 640×200, color EGA with at least 128 KB video RAM at 640×350, or VGA at 640×480. The direct CGA and EGA renderers remain monochrome; [WebNX can use a colour EGA Nano-X server](#amstrad-ppc-512--ati-ega-wonder-800--webnx). VGA uses 16 colours by default, with `-video vga-mono` retaining monochrome output. Mode selection and console restoration are exercised in QEMU and Windows 86Box; 0.1-specific results are recorded in the release notes. [CGA capture](docs/screenshots/frogfind-build004-cga-86box.png) · [EGA capture](docs/screenshots/frogfind-build004-ega-86box.png) · [VGA capture](docs/screenshots/frogfind-build004-vga-86box.png).
+- CGA 640×200, color EGA with at least 128 KB video RAM at 640×350, or VGA at 640×480. CGA is monochrome. From 0.7.5dev10 direct EGA supports 16 colours and `-video ega-mono`. [WebNX can use a colour EGA Nano-X server](#amstrad-ppc-512--ati-ega-wonder-800--webnx). VGA uses 16 colours by default, with `-video vga-mono` retaining monochrome output. Mode selection and console restoration are exercised in QEMU and Windows 86Box; 0.1-specific results are recorded in the release notes. [CGA capture](docs/screenshots/frogfind-build004-cga-86box.png) · [EGA capture](docs/screenshots/frogfind-build004-ega-86box.png) · [VGA capture](docs/screenshots/frogfind-build004-vga-86box.png).
 - Tandy 1000 or expanded PCjr built-in video at 320×200 in 16 colours, on an ELKS kernel that reserves the video memory at boot: the Tandy branch with `tandyvideo=1` in `/bootopts`, or the matched PCjr kernel and bootloader. ELKSWeb asks the kernel (`MEM_GETTANDY`/`MEM_GETPCJR` on `/dev/kmem`) and offers the mode only when the reservation is confirmed. The kernel must also have medium-model executables enabled (`CONFIG_EXEC_MMODEL`, on in the stock configurations).
 - A writable `/tmp` for page caching.
 - Keyboard navigation and serial-mouse input; 0.3-dev1 mouse movement and clicking passed user checks on the PPC 512 and HP 200LX DS. PS/2 coverage remains limited.
@@ -170,7 +170,6 @@ Tandy/PCjr colour mode needs the matching [Tandy kernel](https://github.com/astr
 
 0.5 introduced experimental Tandy/PCjr colour. 0.6dev1 adds VGA colour while retaining the monochrome modes. Follow-up work includes:
 
-- **Direct EGA colour GIF rendering**, while retaining monochrome CGA and HP 200LX output. This requires palette-aware image storage, video-plane drawing, scrolling and cursor handling, plus work to fit the 64 KB code-segment limit. The blue logo artwork is prepared for this future work; it is not the installed 0.1 logo.
 - **Faster page loading and rendering**, with measured reductions in CPU, disk and memory use.
 - **Broader compatibility testing**, including additional ELKS systems, physical 8088 machines and display adapters, and investigation of the remaining 86Box cold-boot exit anomaly.
 - **HTML and input improvements**, including form controls, accented text and clearer handling of document limits.
@@ -199,10 +198,12 @@ These navigation shortcuts apply to normal page browsing. In an address or text 
 ## Command-line options
 
 ```text
-web [-video cga|ega|vga|vga-mono|tandy|pcjr] [-invert] [-noimages] [http://URL or local-file]
+web [-video auto|cga|ega|ega-mono|vga|vga-mono|tandy|pcjr] [-invert] [-noimages] [http://URL or local-file]
 ```
 
-Without `-video`, ELKSWeb displays a text-console selector before entering graphics. Choose 1, 2, 3 or 5 (VGA monochrome) and press Enter; Enter alone selects CGA, and Q followed by Enter quits. Only detected modes are listed. `-video cga`, `-video ega` or `-video vga` bypasses the selector; unsupported modes fail without changing graphics or console settings.
+Without `-video`, choose a listed mode or press Enter for the default. Q followed by Enter quits. From 0.7.5dev10, `-video auto` picks VGA, EGA, reserved Tandy/PCjr or CGA in that order. Select 2 for EGA colour or 6 for monochrome. Unsupported modes fail before graphics mode changes.
+
+On the direct console, text appears while GIFs load. Open `/lib/web/color.htm` to check all 16 colours. The welcome logo is black and white. For the same dimensions, an opaque colour GIF takes four times the image memory of a monochrome one. On a memory-limited EGA machine, try `web -video ega-mono` or add `-noimages` to skip pictures.
 
 When the kernel confirms a Tandy or PCjr video reservation the selector also lists `4`, the 320×200 16-colour mode, and Enter alone selects it. `-video tandy` and `-video pcjr` are the same mode. The console welcome page links to `/lib/web/color.htm` for colour demonstrations. Colour images are stored at four bits per pixel, reduced while decoding to fit 616 pixels on VGA or 304 pixels on Tandy/PCjr, with a 200-row storage limit. Decoded pixel buffers are capped at 80 KB per page; transparency masks, compressed input and decoder working memory are additional. Images are retried at lower resolutions when memory is short, but can still become placeholders if all attempts fail.
 

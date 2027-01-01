@@ -56,6 +56,19 @@ int main(void) {
  }
  ew_platform_shutdown();restored();
  assert(!ew_platform_init("vga-mono"));assert(!ew_color);ew_platform_shutdown();
+ assert(!ew_platform_init("auto"));assert(ew_color && ew_screen_height==480);ew_platform_shutdown();
+ adapter=2;
+ assert(!ew_platform_init("ega"));assert(ew_color && ew_screen_height==350);
+ ew_clip(640,0,350);
+ for(p=0;p<16;p++) {ew_hline(0,334+p,640,p);assert(pixel(639,334+p)==p);}
+ ew_scroll(334,350,1);
+ for(p=0;p<15;p++)assert(pixel(301,334+p)==p+1);
+ sync_plane();memcpy(saved,planes,sizeof(saved));
+ ew_cursor_show(635,348);ew_cursor_hide();sync_plane();assert(!memcmp(saved,planes,sizeof(saved)));
+ ew_platform_shutdown();restored();
+ assert(!ew_platform_init("auto"));assert(ew_color && ew_screen_height==350);ew_platform_shutdown();
+ adapter=0;
+ assert(!ew_platform_init("auto"));assert(!ew_color && ew_screen_height==200);ew_platform_shutdown();
  assert(!ew_platform_init("cga"));assert(!ew_color);ew_platform_shutdown();
  return 0;
 }

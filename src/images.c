@@ -336,6 +336,18 @@ static int reduced_pixel(const struct ew_gif *image, unsigned left, unsigned top
   unsigned long opaque=0,white=0,threshold;
   if (right==left) ++right;
   if (bottom==top) ++bottom;
+  /* Half-width opaque images use two aligned bits per source row.
+   * Count both bits together and cancel the factor of two in the test. */
+  if (!image->opacity && right-left==2 && !(left&1)) {
+    unsigned count=0;
+    at=top*image->stride+(left>>3);
+    mask=0xc0U>>(left&7);
+    for (row=top;row<bottom;++row,at+=image->stride) {
+      bits=image->pixels[at]&mask;
+      if (bits) count+=1+(bits==mask);
+    }
+    return (count<<4)>(bottom-top)*(2*bayer[((y&3)<<2)|(x&3)]+1);
+  }
   threshold=(unsigned long)(right-left)*(bottom-top)*
             (2*bayer[((y&3)<<2)|(x&3)]+1);
   for (row=top;row<bottom;++row) {
@@ -448,6 +460,13 @@ void ew_image_draw(const struct ew_run EW_FAR *r, int x, int y, int top, int bot
           bits[col]=(unsigned char)(previous<<4)|(current>>4);
           previous=current;
         }
+      } else if (!cover && x_step==2 && !x_remainder) {
+        /* At half width every sample is the high nibble of a byte. */
+        col=first_col;
+        if (at) { bits[0]=source[col++]>>4; ++at; }
+        for (;col+1<last_col;col+=2,at+=2)
+          bits[at>>1]=(source[col]&0xf0)|(source[col+1]>>4);
+        if (col<last_col) bits[at>>1]=source[col]&0xf0;
       } else {
         /* Scaled or transparent: bring the stored row near, then sample. */
         unsigned char stored[320], covered[80];

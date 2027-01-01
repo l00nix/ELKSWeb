@@ -684,9 +684,13 @@ static int load(const char *url, const char *post, int add_history) {
       for (image_run = 0; image_run < ew_doc.run_count; ++image_run)
         if (ew_doc.runs[image_run].kind == EW_RUN_IMAGE) break;
       if (image_run < ew_doc.run_count) {
-        /* Paint the first document after its images have been decoded.
-         * Transfer polling still handles Escape, close and exposure. */
+#ifdef ELKSWEB_NANOX
+        /* Coalesce the first Nano-X paint until images are decoded. */
         defer_page_paint = opening_page;
+#else
+        /* Show the text on the console while the first page loads its GIFs. */
+        if (opening_page) message("Loading images...");
+#endif
         if (!defer_page_paint) draw();
         ew_images_load();
         defer_page_paint = 0;
@@ -1398,7 +1402,7 @@ int main(int argc, char **argv) {
            "Starts windowed. Ctrl-W or Alt+Enter fullscreen/window\n"
            "Usage: webnx [-video nanox|pc98] [-invert] [-noimages] [http://URL or file]\n"
 #else
-           "Usage: web [-video cga|ega|vga|vga-mono|tandy|pcjr] [-invert] [-noimages] [http://URL or file]\n"
+           "Usage: web [-video auto|cga|ega|ega-mono|vga|vga-mono|tandy|pcjr] [-invert] [-noimages] [http://URL or file]\n"
 #endif
            "Ctrl-L address  Ctrl-R reload  Ctrl-D redraw  Ctrl-G help\n"
            "Ctrl-V invert/dark  Ctrl-T bars  Ctrl-B/F back/forward\n"
