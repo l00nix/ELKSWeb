@@ -49,10 +49,8 @@ enum ew_key {
 
 #define EW_CTRL(c) ((c) & 0x1f)
 
-/* A null mode asks on the text console; auto and explicit modes bypass the prompt.
- * Returns0 on success,1 on user cancellation,-1 on failure. An unsupported
- * adapter is rejected before changing video mode; console settings are
- * restored on cancellation, failure and shutdown. Input uses /dev/tty1. */
+/* Direct mode defaults to MODE or BIOS detection. Nano-X uses its server.
+ * On failure return -1 with the console restored. */
 int ew_platform_init(const char *mode);
 const char *ew_platform_error(void);
 void ew_platform_shutdown(void);

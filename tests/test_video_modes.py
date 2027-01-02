@@ -205,7 +205,7 @@ int main(int argc,char **argv) {
  const char *which;assert(argc==2);which=argv[1];setup();
  if(!strcmp(which,"cga"))drawing("cga",200);
  else if(!strcmp(which,"cga4_gray")) {
-  adapter=0;input="8\n";assert(!ew_platform_init(0));
+  adapter=0;assert(!ew_platform_init(0));assert(!prompt_bytes);
   assert(ew_color==EW_COLOR_CGA_GRAY && current_mode==4 && palette_calls==2);
   assert(test_cga[0]==0x33 && test_cga[8192]==0xcc && test_cga[8000]==0xa5);
   ew_hline(0,0,4,EW_YELLOW);assert(test_cga[0]==0xff);
@@ -240,17 +240,13 @@ int main(int argc,char **argv) {
   assert(strstr(ew_platform_error(),"reservation"));untouched();
  }
  else if(!strcmp(which,"color_local")) {
-  adapter=0;reserved_segment=0x9800;terminal=0;input="2\b\n";
-  assert(!ew_platform_init(0));assert(prompt_bytes && ew_color && ew_screen_width==320);
+  adapter=0;reserved_segment=0x9800;terminal=0;
+  assert(!ew_platform_init(0));assert(!prompt_bytes && ew_color && ew_screen_width==320);
   assert(current_mode==9 && keyboard_lock && keys.tandy);ew_platform_shutdown();restored();
  }
  else if(!strcmp(which,"pcjr_cooked")) {
   adapter=0;reserved_segment=0x1800;assert(!ew_platform_init("pcjr"));
   assert(ew_color && !keyboard_lock);ew_platform_shutdown();restored();
- }
- else if(!strcmp(which,"color_cancel")) {
-  adapter=0;reserved_segment=0x9800;input="q\n";
-  assert(ew_platform_init(0)==1);assert(prompt_bytes);untouched();
  }
  else if(!strcmp(which,"pcjr_then_vga")) {
   adapter=0;reserved_segment=0x1800;assert(!ew_platform_init("pcjr"));
@@ -261,24 +257,34 @@ int main(int argc,char **argv) {
  else if(!strcmp(which,"failure")) {
   mode_failure=1;assert(ew_platform_init("vga")==-1);assert(opens==1&&sets==2&&!port_count);restored();
  }
- else if(!strcmp(which,"cancel")) {input="q\n";assert(ew_platform_init(0)==1);untouched();}
- else if(!strcmp(which,"nonterminal")) {terminal=0;input="1\n";assert(!ew_platform_init(0));assert(prompt_bytes);ew_platform_shutdown();restored();}
- else if(!strcmp(which,"prompt")) {input="2\n";assert(!ew_platform_init(0));assert(ew_color && ew_screen_height==350);ew_platform_shutdown();restored();}
- else if(!strcmp(which,"mono_prompt")) {adapter=2;input="6\n";assert(!ew_platform_init(0));assert(!ew_color && ew_screen_height==350);ew_platform_shutdown();restored();}
- else if(!strcmp(which,"backspace")) {input="2\b3\n";assert(!ew_platform_init(0));assert(ew_screen_height==480);ew_platform_shutdown();restored();}
- else if(!strcmp(which,"delete")) {input="3\1772\n";assert(!ew_platform_init(0));assert(ew_screen_height==350);ew_platform_shutdown();restored();}
- else if(!strcmp(which,"erase_default")) {input="3\b\n";assert(!ew_platform_init(0));assert(ew_screen_height==200);ew_platform_shutdown();restored();}
- else if(!strcmp(which,"extra")) {input="23\n";assert(ew_platform_init(0)==-1);untouched();}
- else if(!strcmp(which,"long")) {input="22222222222222222222222222\n";assert(ew_platform_init(0)==-1);assert(!*input);untouched();}
+ else if(!strcmp(which,"inherited")) {
+  assert(!ew_platform_init(NULL));assert(!prompt_bytes && ew_screen_height==350 && ew_color);
+  ew_platform_shutdown();restored();
+ }
+ else if(!strcmp(which,"auto")) {
+  assert(!ew_platform_init(NULL));assert(!prompt_bytes && ew_screen_height==480 && ew_color);
+  ew_platform_shutdown();restored();
+ }
+ else if(!strcmp(which,"invalid")) {
+  assert(ew_platform_init(NULL)==-1);assert(strstr(ew_platform_error(),"MODE"));untouched();
+ }
+ else if(!strcmp(which,"override")) {
+  assert(!ew_platform_init("cga"));assert(!ew_color && !prompt_bytes);
+  ew_platform_shutdown();restored();
+ }
+ else if(!strcmp(which,"incompatible")) {
+  adapter=0;assert(ew_platform_init(NULL)==-1);
+  assert(strstr(ew_platform_error(),"MODE"));untouched();
+ }
+ else if(!strcmp(which,"cga_auto")) {
+  adapter=0;assert(!ew_platform_init(NULL));assert(!ew_color && ew_screen_width==640 && !prompt_bytes);
+  ew_platform_shutdown();restored();
+ }
  else if(!strcmp(which,"missing")) {open_error=ENODEV;assert(ew_platform_init("cga")==-1);assert(strstr(ew_platform_error(),"/dev/tty1"));untouched();}
  else if(!strcmp(which,"busy")) {graph_failure=1;input="1\n";assert(ew_platform_init(0)==-1);assert(!prompt_bytes);untouched();}
- else if(!strcmp(which,"relock")) {graph_failure=2;input="1\n";assert(ew_platform_init(0)==-1);assert(prompt_bytes);assert(strstr(ew_platform_error(),"busy"));restored();untouched();}
  else if(!strcmp(which,"flags")) {flag_failure=1;assert(ew_platform_init("cga")==-1);restored();untouched();}
  else if(!strcmp(which,"getattr")) {get_failure=1;assert(ew_platform_init("cga")==-1);restored();untouched();}
  else if(!strcmp(which,"setattr")) {term_failure=1;assert(ew_platform_init("cga")==-1);restored();untouched();}
- else if(!strcmp(which,"selector_attr")) {term_failure=1;assert(ew_platform_init(0)==-1);assert(!prompt_bytes);restored();untouched();}
- else if(!strcmp(which,"noncanonical_cancel")) {initial_term.c_lflag &= ~ICANON;console_term=initial_term;input="q\n";assert(ew_platform_init(0)==1);restored();untouched();}
- else if(!strcmp(which,"eof")) {input="";assert(ew_platform_init(0)==1);restored();untouched();}
  else if(!strcmp(which,"denied")) {open_error=EACCES;assert(ew_platform_init("cga")==-1);untouched();}
  else if(!strcmp(which,"redirected")) {terminal=0;stdin_flags=O_RDONLY;assert(!ew_platform_init("cga"));assert(stdin_flags==O_RDONLY);ew_platform_shutdown();assert(stdin_flags==O_RDONLY);stdin_flags=O_RDWR;restored();}
  else if(!strcmp(which,"cooked")) {assert(!ew_platform_init("cga"));assert(!keyboard_lock);ew_platform_shutdown();restored();}
@@ -305,41 +311,37 @@ class VideoModes(unittest.TestCase):
     def tearDownClass(cls):
         cls.temp.cleanup()
 
-    def run_case(self, case):
+    def run_case(self, case, mode=None):
         env=dict(os.environ, ELKSWEB_COOKED_KEYS='1' if case=='cooked' else '0')
+        env.pop('MODE',None)
+        if mode is not None: env['MODE']=mode
         result = subprocess.run([str(self.binary), case], env=env, capture_output=True, text=True, timeout=10)
         self.assertEqual(result.returncode, 0, result.stdout+result.stderr)
 
+    def test_display_setting(self):
+        for mode in ('EGA','ega','EgA'): self.run_case('inherited',mode)
+        for mode in (None,'','AUTO'): self.run_case('auto',mode)
+        self.run_case('cga_auto')
+        self.run_case('override','VGA')
+        self.run_case('incompatible','VGA')
+        for value in ('unknown','CGA4-GRAYx','CGA '): self.run_case('invalid',value)
+
     def test_color_requires_kernel_reservation(self): self.run_case('no_reservation')
-    def test_color_selector_retains_local_keyboard_and_backspace(self): self.run_case('color_local')
+    def test_auto_tandy_uses_local_keyboard(self): self.run_case('color_local')
     def test_pcjr_uses_translated_keys(self): self.run_case('pcjr_cooked')
-    def test_color_menu_cancel_restores_console(self): self.run_case('color_cancel')
     def test_pcjr_state_does_not_leak_into_later_vga_launch(self): self.run_case('pcjr_then_vga')
-    def test_cga4_gray_menu_and_phase(self): self.run_case("cga4_gray")
+    def test_cga4_gray_mode_and_phase(self): self.run_case("cga4_gray","CGA4-GRAY")
     def test_cga4_interleaved_framebuffer(self): self.run_case("cga4")
     def test_cga_interleaved_framebuffer(self): self.run_case('cga')
     def test_ega_planar_framebuffer(self): self.run_case('ega')
     def test_vga_planar_framebuffer(self): self.run_case('vga')
     def test_unsupported_adapters_and_mode_preserve_console(self): self.run_case('reject')
     def test_bios_mode_failure_restores_console(self): self.run_case('failure')
-    def test_menu_cancel_without_graphics(self): self.run_case('cancel')
-    def test_menu_uses_graphics_keyboard_without_terminal_stdin(self): self.run_case('nonterminal')
-    def test_menu_selects_ega_mono(self): self.run_case('mono_prompt')
-    def test_menu_selects_ega(self): self.run_case('prompt')
-    def test_menu_backspace_reselects(self): self.run_case('backspace')
-    def test_menu_delete_reselects(self): self.run_case('delete')
-    def test_menu_erased_choice_defaults_to_cga(self): self.run_case('erase_default')
-    def test_menu_rejects_multiple_choices(self): self.run_case('extra')
-    def test_menu_drains_overlong_selection(self): self.run_case('long')
     def test_missing_graphics_keyboard_reports_device(self): self.run_case('missing')
     def test_busy_console_rejected_before_selector_or_changes(self): self.run_case('busy')
-    def test_console_lock_failure_after_selector_restores_settings(self): self.run_case('relock')
     def test_nonblocking_flag_failure_restores_console(self): self.run_case('flags')
     def test_getattr_failure_releases_console(self): self.run_case('getattr')
     def test_raw_termios_failure_restores_console(self): self.run_case('setattr')
-    def test_selector_termios_failure_restores_console(self): self.run_case('selector_attr')
-    def test_noncanonical_selector_cancel_restores_settings(self): self.run_case('noncanonical_cancel')
-    def test_selector_eof_restores_console(self): self.run_case('eof')
     def test_access_denied_does_not_fallback(self): self.run_case('denied')
     def test_redirected_stdin_is_not_used_or_modified(self): self.run_case('redirected')
     def test_hp_cooked_keys_do_not_request_raw_scancodes(self): self.run_case('cooked')

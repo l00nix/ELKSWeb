@@ -15,13 +15,11 @@ for client in $clients; do
     mkdir -p "$dir"
     if [ "$client" = web ]; then
         cp "$base/share/welcome.htm" "$base/share/elksweb.gif" "$dir/"
-        cp "$base/share/color.htm" "$base/share/elkswebc.gif" "$base/share/chart.gif" "$dir/"
+        cp "$base/share/elkswebc.gif" "$dir/"
     else
         cp "$base/share/nanox/welcome.htm" "$base/share/nanox/webnx.gif" "$dir/"
     fi
     # Resolve common help links when staging each independent package.
-    for page in keys memory; do
-        sed "s|/lib/web/|/lib/$client/|g; s|man web<|man $client<|g" "$base/share/$page.htm" > "$dir/$page.htm"
-    done
+    sed "s|/lib/web/|/lib/$client/|g; s|man web<|man $client<|g" "$base/share/keys.htm" > "$dir/keys.htm"
     cp "$base/man/$client.1" "$dest/lib/man1/"
 done

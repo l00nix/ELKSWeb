@@ -5,15 +5,18 @@ web - graphical web browser for the ELKS console
 .B web
 [-video mode] [-invert] [-noimages] [URL or file]
 .SH DESCRIPTION
-Run from a local graphics console. Without an address web opens
-/lib/web/welcome.htm. Press Enter at the selector for CGA.
+Run web at the local console. It reads MODE, or detects the adapter
+when MODE is unset. Check MODE if the display is unavailable.
+With no address it opens /lib/web/home.htm if present, otherwise
+/lib/web/welcome.htm. Ctrl-G opens offline help.
+.SH DISPLAY
+CGA uses 640x200 monochrome. CGA4 uses cyan and magenta.
+CGA4-GRAY uses blue and yellow. Both colour modes use 320x200.
+EGA and VGA use colour. TANDY and PCJR need reserved video memory.
 .SH OPTIONS
 .TP
 .B -video mode
-Select auto, cga, cga4, cga4-gray, ega, ega-mono, vga, vga-mono, tandy or pcjr.
-Use cga4 for 320x200 four-colour CGA or cga4-gray for dithered
-blue and yellow. Auto keeps CGA at 640x200 monochrome.
-Tandy and PCjr require kernel support and reserved video memory.
+Override MODE for this launch.
 .TP
 .B -invert
 Switch the initial colour theme.

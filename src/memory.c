@@ -18,7 +18,10 @@ uint32_t ew_source_length;
 static char EW_FAR *document_text;
 static struct ew_run EW_FAR *document_runs;
 #define URL_BANK_SIZE 8192U
-#define URL_BANKS 16
+/* Short pages need only a few links. Preserve the sixteen full banks
+ * for long URLs, forms and anchors, and trim unused banks after parsing. */
+#define FIRST_BANK_SIZE 1024U
+#define URL_BANKS 17
 static char EW_FAR *urls[URL_BANKS];
 static unsigned url_used[URL_BANKS];
 /* Reject unequal URLs before walking long common prefixes in far memory.
@@ -217,8 +220,9 @@ const char EW_FAR *ew_store_url(const char *url)
     if (!*p && !*q) return ew_doc.links[i].url;
   }
   for (bank = 0; bank < URL_BANKS; ++bank) {
-    if ((unsigned long)url_used[bank] + len > URL_BANK_SIZE) continue;
-    if (!urls[bank]) urls[bank] = ew_far_alloc(URL_BANK_SIZE);
+    unsigned capacity = bank ? URL_BANK_SIZE : FIRST_BANK_SIZE;
+    if ((unsigned long)url_used[bank] + len > capacity) continue;
+    if (!urls[bank]) urls[bank] = ew_far_alloc(capacity);
     if (urls[bank]) {
       char EW_FAR *p = urls[bank] + url_used[bank];
       ew_copy_to_far(p, url, len);

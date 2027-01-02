@@ -1418,7 +1418,7 @@ int main(int argc, char **argv) {
            "Starts windowed. Ctrl-W or Alt+Enter fullscreen/window\n"
            "Usage: webnx [-video nanox|pc98] [-invert] [-noimages] [http://URL or file]\n"
 #else
-           "Usage: web [-video auto|cga|cga4|cga4-gray|ega|ega-mono|vga|vga-mono|tandy|pcjr] [-invert] [-noimages] [http://URL or file]\n"
+           "Display from MODE or BIOS\nUsage: web [-video mode] [-invert] [-noimages] [http://URL or file]\n"
 #endif
            "Ctrl-L address  Ctrl-R reload  Ctrl-D redraw  Ctrl-G help\n"
            "Ctrl-V invert/dark  Ctrl-T bars  Ctrl-B/F back/forward\n"
@@ -1435,6 +1435,9 @@ int main(int argc, char **argv) {
     } else
       url = argv[i];
   }
+  /* home.htm belongs to the user. Packages install only welcome.htm. */
+  if (!url && !access(EW_DATA_DIR "home.htm", R_OK))
+    url = EW_DATA_DIR "home.htm";
   if (!url && access(EW_WELCOME_PAGE, R_OK) != 0) {
     fputs(EW_APP_NAME ": missing " EW_WELCOME_PAGE ". Reinstall " EW_PACKAGE
           " or supply a URL or local file.\n", stderr);

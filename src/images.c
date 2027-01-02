@@ -16,7 +16,10 @@
 static struct ew_gif images[IMAGE_LIMIT];
 static unsigned image_count;
 static unsigned natural_width[IMAGE_LIMIT], natural_height[IMAGE_LIMIT];
+/* URLs must survive reflow, which replaces ew_doc.text. Keep one packed
+ * far block per page, with offsets instead of eight full URL slots. */
 static char EW_FAR *image_urls;
+static unsigned image_off[IMAGE_LIMIT], url_used, url_space;
 static char document_error[96];
 /* Sixteen-colour images cost four times the monochrome storage, so their
  * total is capped. An image that would exceed what is left, or that memory
@@ -62,7 +65,7 @@ static int document_fail(const char *message) {
 static int image_find(const char *url) {
   unsigned i;
   for (i = 0; i < image_count; ++i) {
-    const char EW_FAR *p = image_urls + i * EW_URL;
+    const char EW_FAR *p = image_urls + image_off[i];
     const char *q = url;
     while (*p && *p == *q) { ++p; ++q; }
     if (!*p && !*q) return (int)i;
@@ -78,7 +81,7 @@ int ew_image_lookup(const char *url, unsigned *width, unsigned *height) {
 void ew_images_clear(void) {
   unsigned i;
   for (i = 0; i < image_count; i++) ew_gif_free(&images[i]);
-  image_count = 0;
+  image_count = url_space = url_used = 0;
   document_error[0] = 0;
   color_bytes = 0;
   memset(natural_width, 0, sizeof(natural_width));
@@ -101,7 +104,9 @@ int ew_images_load_document(const char *url) {
   known=ew_image_dimensions(header,head,&width,&height);
   gif=head>=6 && !memcmp(header,"GIF8",4) &&
       (header[4]=='7' || header[4]=='9') && header[5]=='a';
-  image_urls=ew_far_alloc((unsigned long)IMAGE_LIMIT*EW_URL);
+  url_space=url_used=strlen(url)+1;
+  image_off[0]=0;
+  image_urls=ew_far_alloc(url_space);
   if (!image_urls) return document_fail("Not enough memory for image URL");
   ew_copy_to_far(image_urls,url,strlen(url)+1);
   image_count=1;
@@ -210,12 +215,27 @@ done:
   }
   return result;
 }
+/* Repeated URLs make this an upper bound. Stop counting at the old cap. */
+static unsigned image_url_space(void) {
+  unsigned i, n = 0;
+  for (i = 0; i < ew_doc.run_count; ++i) {
+    const struct ew_run EW_FAR *r = &ew_doc.runs[i];
+    if (r->kind == EW_RUN_IMAGE) {
+      const char EW_FAR *p = ew_doc.text + r->off;
+      do {
+        if (++n == IMAGE_LIMIT * EW_URL) return n;
+      } while (*p++);
+    }
+  }
+  return n;
+}
 void ew_images_load(void) {
   unsigned i;
   static char url[EW_URL];
   for (i = 0; i < ew_doc.run_count; i++) {
     struct ew_run EW_FAR *r = &ew_doc.runs[i];
     int index;
+    unsigned len;
     if (r->kind != EW_RUN_IMAGE) continue;
     ew_copy_from_far(url, ew_doc.text + r->off, sizeof(url));
     index = image_find(url);
@@ -223,14 +243,23 @@ void ew_images_load(void) {
       if (images[index].pixels) r->style = index;
       continue;
     }
-    if (image_count == IMAGE_LIMIT) continue;
-    if (!image_urls) image_urls = ew_far_alloc((unsigned long)IMAGE_LIMIT * EW_URL);
+    if (image_count == IMAGE_LIMIT) {
+      if (!document_error[0]) document_fail("Image limit reached. Some images skipped");
+      continue;
+    }
     if (!image_urls) {
-      document_fail("Not enough memory for image URL");
+      url_space = image_url_space();
+      image_urls = ew_far_alloc(url_space);
+    }
+    len = strlen(url) + 1;
+    if (!image_urls || len > url_space - url_used) {
+      document_fail("Low memory. Images skipped");
       break;
     }
     index = image_count++;
-    ew_copy_to_far(image_urls + (unsigned)index * EW_URL, url, strlen(url) + 1);
+    image_off[index] = url_used;
+    ew_copy_to_far(image_urls + url_used, url, len);
+    url_used += len;
     if (!load_image(url, &images[index], &natural_width[index],
                     &natural_height[index])) r->style = index;
   }
@@ -265,7 +294,7 @@ int ew_images_resized(void) {
         !(ew_doc.text[pos + 1] & EW_IMAGE_UNSIZED)) continue;
     url = ew_doc.text + r->off;
     for (k = 0; k < image_count; ++k) {
-      const char EW_FAR *cached = image_urls + k * EW_URL;
+      const char EW_FAR *cached = image_urls + image_off[k];
       for (j = 0; j < EW_URL && url[j] && url[j] == cached[j]; ++j) {}
       if (j < EW_URL && !url[j] && !cached[j]) {
         if (natural_width[k] || natural_height[k]) return 1;
@@ -289,7 +318,7 @@ int ew_image_map_point(const struct ew_run EW_FAR *r,int x,int y,
       (unsigned)x>=r->n || (unsigned)y>=r->w || !map_x || !map_y) return -1;
   width=r->n; height=(unsigned)r->w*ew_pixel_aspect;
   for (i=0;i<image_count;++i) {
-    const char EW_FAR *cached=image_urls+i*EW_URL;
+    const char EW_FAR *cached=image_urls+image_off[i];
     const char EW_FAR *url=ew_doc.text+r->off;
     for (j=0;j<EW_URL && url[j] && url[j]==cached[j];++j) {}
     if (j<EW_URL && !url[j] && !cached[j]) {

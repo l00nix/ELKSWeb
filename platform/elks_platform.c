@@ -105,49 +105,33 @@ static unsigned video_capabilities(void)
     if (color_segment) caps|=8;
     return caps;
 }
-static void console_puts(const char *text)
+/* Explicit requests take precedence over the system display setting.
+ * Accept mixed case without modifying the environment or truncating a mode. */
+static int video_choose(const char *requested, unsigned caps)
 {
-    write(console_fd, text, strlen(text));
-}
-static int video_choose(const char *name, unsigned caps)
-{
-    char choice[16];
-    int mode, n;
-    if (!name) {
-        console_puts("ELKSWeb " EW_VERSION " display:\n");
-        if (caps&1) console_puts(caps&8 ? "  1 CGA 640x200 monochrome\n" : "  1 CGA 640x200 (default)\n");
-        if (caps&1) console_puts("  7 CGA 320x200 4 colors\n  8 CGA 320x200 blue/yellow dither\n");
-        if (caps&2) console_puts("  2 EGA 640x350 16 colors\n  6 EGA 640x350 monochrome\n");
-        if (caps&4) console_puts("  3 VGA 640x480 16 colors\n  5 VGA 640x480 monochrome\n");
-        if (caps&8) console_puts(color_segment==0x1800 ? "  4 PCjr 320x200 16 colors (default)\n" :
-                         "  4 Tandy 320x200 16 colors (default)\n");
-        console_puts("Select a listed mode or Q to quit, then press Enter: ");
-        /* ELKS canonical editing applies within one read, so read the whole
-         * selection before entering raw mode. Reject and drain long lines. */
-        n = read(console_fd,choice,sizeof(choice));
-        if (n <= 0) return 0;
-        if (choice[n-1] != '\n') {
-            while ((n=read(console_fd,choice,sizeof(choice)))>0 && choice[n-1]!='\n') {}
-            choice[0] = 0;
-        } else if (n > 2) choice[0] = 0;
-        if (choice[0]=='q' || choice[0]=='Q' || choice[0]==27) return 0;
-        name=choice[0]=='\n' ? (caps&8 ? "tandy" : "cga") : choice[0]=='1' ? "cga" :
-             choice[0]=='2' ? "ega" : choice[0]=='3' ? "vga" : choice[0]=='4' ? "tandy" :
-             choice[0]=='5' ? "vga-mono" : choice[0]=='6' ? "ega-mono" :
-             choice[0]=='7' ? "cga4" : choice[0]=='8' ? "cga4-gray" : "";
+    char name[10];
+    unsigned i;
+    int mode;
+    if (!requested) requested = getenv("MODE");
+    if (!requested || !*requested) requested = "auto";
+    last_error = "Unknown display. Check MODE";
+    for (i = 0; requested[i]; ++i) {
+        char c = requested[i];
+        if (i >= sizeof(name)-1) return -1;
+        name[i] = c >= 'A' && c <= 'Z' ? c + ('a'-'A') : c;
     }
+    name[i] = 0;
     if (!strcmp(name,"auto"))
-        name=caps&4 ? "vga" : caps&2 ? "ega" : caps&8 ? "tandy" : "cga";
+        strcpy(name, caps&4 ? "vga" : caps&2 ? "ega" : caps&8 ? "tandy" : "cga");
     mode=!strcmp(name,"cga") ? EW_VIDEO_CGA :
          (!strcmp(name,"cga4") || !strcmp(name,"cga4-gray")) ? EW_VIDEO_CGA4 :
          (!strcmp(name,"ega") || !strcmp(name,"ega-mono")) ? EW_VIDEO_EGA :
          (!strcmp(name,"vga") || !strcmp(name,"vga-mono")) ? EW_VIDEO_VGA :
          !strcmp(name,"tandy") || !strcmp(name,"pcjr") ? EW_VIDEO_TANDY : -1;
-    last_error="Unknown display: choose auto, cga, cga4, cga4-gray, ega, ega-mono, vga, vga-mono, tandy or pcjr";
     if (mode<0) return -1;
     last_error=mode==EW_VIDEO_TANDY ?
         "Color needs the Tandy (tandyvideo=1) or PCjr kernel video reservation" :
-        "Requested graphics mode is unavailable on this adapter";
+        "Display unavailable. Check MODE";
     if (!(caps&((mode==EW_VIDEO_CGA || mode==EW_VIDEO_CGA4) ? 1 : mode==EW_VIDEO_EGA ? 2 :
                 mode==EW_VIDEO_VGA ? 4 : 8))) return -1;
     ew_packed_cga4=mode==EW_VIDEO_CGA4 ? (!strcmp(name,"cga4-gray") ? EW_COLOR_CGA_GRAY : EW_COLOR_CGA4) : 0;
@@ -192,27 +176,8 @@ int ew_platform_init(const char *requested)
     last_error = "Cannot read console settings";
     if (tcgetattr(console_fd, &saved_term) < 0) goto failed;
     term_saved = 1;
-    term = saved_term;
-    if (!requested) {
-        /* ELKS suppresses text and echo while graphics are locked. The
-         * initial probe rejects a busy console; reacquire after the menu. */
-        ioctl(console_fd, DCREL_GRAPH, (void *)0);
-        locked = 0;
-        term.c_lflag |= ICANON | ECHO;
-        term.c_iflag = (term.c_iflag & ~(INLCR | IGNCR)) | ICRNL;
-        last_error = "Cannot set console input mode";
-        if (tcsetattr(console_fd, TCSANOW, &term) < 0) goto failed;
-    }
-    mode=video_choose(requested,video_capabilities());
-    if (mode<=0) {
-        ew_platform_shutdown();
-        return mode ? -1 : 1;
-    }
-    if (!locked) {
-        last_error = "Console is busy or does not support graphics";
-        if (ioctl(console_fd, DCGET_GRAPH, (void *)0) < 0) goto failed;
-        locked = 1;
-    }
+    mode = video_choose(requested, video_capabilities());
+    if (mode < 0) goto failed;
     last_error = "Cannot set console input flags";
     if (fcntl(console_fd, F_SETFL, O_RDWR | O_NONBLOCK) < 0) goto failed;
     term = saved_term;
