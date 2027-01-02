@@ -77,6 +77,16 @@ class Shortcuts:
         self.assertEqual(self.lib.qa_repaint_initial_load(b'file:/nonexistent-16.htm'),0)
         self.assertIn(b'Cannot open',self.lib.qa_address_status())
 
+    def test_typed_local_path_and_internal_guide_from_online_home(self):
+        self.prepare()
+        with tempfile.NamedTemporaryFile(suffix='.htm') as f:
+            f.write(b'<title>My file</title>Local');f.flush()
+            self.lib.qa_address_base(b'http://example.invalid/web/')
+            self.lib.qa_repaint_bad_address(f.name.encode())
+            self.assertEqual(self.lib.qa_current_url(),f.name.encode())
+        self.lib.qa_repaint_bad_address(b'about:home')
+        self.assertEqual(self.lib.qa_current_url(),b'about:home')
+
     def test_builtin_demo_is_interactive_and_reloadable(self):
         self.prepare()
         self.assertEqual(self.lib.qa_repaint_load(b'about:home'),1)

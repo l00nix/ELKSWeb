@@ -635,7 +635,10 @@ static int load(const char *url, const char *post, int add_history) {
   int history_limited = 0;
   /* History and reload already contain resolved identities. In particular,
    * a saved local /path must not inherit the current HTTP origin. */
-  if (ew_resolve_url(add_history ? current : "", url, target, sizeof(target))) {
+  /* A typed /path is local even when the welcome page came over HTTP.
+   * Page links have already been resolved against the document base. */
+  if (ew_resolve_url(add_history && !(url == address && *url == '/') ?
+                     current : "", url, target, sizeof(target))) {
     message("Address is too long");
     return 0;
   }
@@ -1011,7 +1014,7 @@ static void key(int k) {
        * schemes; a hostname:port is still a bare Internet address. */
       if (n && address[0] != '/' &&
           !(scheme && scheme[1] == '/' && scheme[2] == '/') &&
-          strncmp(address, "file:", 5)) {
+          strncmp(address, "file:", 5) && strncmp(address, "about:", 6)) {
         if (n + 7 >= sizeof(address)) {
           message("Address is too long");
           return;
