@@ -108,6 +108,7 @@ class Core(unittest.TestCase):
 
     def test_welcome_logo_follows_display_mode(self):
         page=(HERE.parent/'share/welcome.htm').read_bytes()
+        self.assertIn(b'<img src="/lib/web/elkswebc.gif" data-mono-src="/lib/web/elksweb.gif"',page)
         def image_urls(data,base):
             LIB.ew_parse(data,base)
             return [C.string_at(LIB.qa_run_data(i)) for i in range(LIB.qa_runs())
@@ -122,11 +123,15 @@ class Core(unittest.TestCase):
             origin=b'http://elksweb.8088retro.com/web/'
             self.assertEqual(image_urls(page.replace(b'/lib/web/',b''),origin),
                              [origin+expected.split(b'/')[-1]])
+            alt=b'<img src="mono.gif" data-color-src="colour.gif">'
+            self.assertEqual(image_urls(alt,b'/demo.htm'),[b'/colour.gif' if mode in (1,3) else b'/mono.gif'])
             for prefix in (b'',b'file:',b'file://'):
                 self.assertEqual(image_urls(page,prefix+b'/lib/web/welcome.htm'),[prefix+expected if prefix==b'file://' else expected])
+        color.value=0
+        for base in (b'http://host/',b'http://elksweb.8088retro.com/webnx/'):
+            self.assertEqual(image_urls(b'<img src="a.gif" data-mono-src="b.gif">',base),[base+b'a.gif'])
+        self.assertEqual(image_urls(b'<img src="a.gif" data-mono-src="">',b'/a.htm'),[b'/a.gif'])
         color.value=1
-        self.assertEqual(image_urls(page,b'http://host/welcome.htm'),
-                         [b'http://host/lib/web/elksweb.gif'])
         for tag in (b'<img src="normal.gif">', b'<img src="normal.gif" data-color-src="">'):
             self.assertEqual(image_urls(tag,b'/tmp/a.htm'),[b'/tmp/normal.gif'])
         self.assertEqual(image_urls((HERE.parent/'share/nanox/welcome.htm').read_bytes(),

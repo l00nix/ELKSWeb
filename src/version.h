@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 #ifndef ELKSWEB_VERSION_H
 #define ELKSWEB_VERSION_H
-#define EW_VERSION "0.7.5dev16"
+#define EW_VERSION "0.7.5dev17"
 #ifdef ELKSWEB_NANOX
 #define EW_APP_NAME "WebNX"
 #define EW_PACKAGE "webnx"

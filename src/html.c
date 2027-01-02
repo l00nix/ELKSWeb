@@ -1656,10 +1656,12 @@ static void parse_document(const char *base, int plain_mode) {
         int adaptive = base_url && (base_url[0] == '/' ||
             !strncmp(base_url, "file:", 5) ||
             !strncmp(base_url, EW_HOME_URL, sizeof(EW_HOME_URL)-1));
-        /* Local and hosted browser pages can supply a colour logo. Choose before resolution so
-         * layout, cache lookup and loading all use just one image. */
-        if (!ew_color || ew_color == EW_COLOR_CGA_GRAY || !adaptive ||
-            !attr(tag, "data-color-src", value, sizeof(value)) || !value[0])
+        /* Resolve only one URL. Blue/yellow CGA uses the two-ink art.
+         * Local pages may also provide a colour alternative to src. */
+        if (!adaptive ||
+            !attr(tag, !ew_color || ew_color == EW_COLOR_CGA_GRAY ?
+                  "data-mono-src" : "data-color-src", value, sizeof(value)) ||
+            !value[0])
 #endif
           attr(tag, "src", value, sizeof(value));
         if (!value[0] ||

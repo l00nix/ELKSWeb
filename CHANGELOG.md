@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.5dev17 — development candidate
+
+- Use the colour logo by default on the hosted ELKSWeb welcome and colour demo pages. Monochrome and blue/yellow CGA select the two-colour GIF before downloading. Existing local pages can still specify a colour alternative.
+
 ## 0.7.5dev16 — development candidate
 
 - Stage only one executable and one manual per browser. Keep console and Nano-X installations independent.

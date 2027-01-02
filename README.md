@@ -15,7 +15,7 @@ For normal use, run `ept install elksweb`. Stable EPT package 0.7.2 includes bot
 
 ## Separate nightly packages
 
-The [8088retro testing catalogue](http://ept.8088retro.com/nightly/index) splits the browsers starting with **0.7.5dev9**. Through dev15, each has its own executable, welcome page with one logo, offline help and manual. See the [dev16 candidate](#display-and-home-page-in-075dev16) for the smaller installation. The direct browser needs no Nano-X software. WebNX needs a compatible Nano-X server, but it runs without the console browser.
+The [8088retro testing catalogue](http://ept.8088retro.com/nightly/index) splits the browsers starting with **0.7.5dev9**. Through dev15, each has its own executable, welcome page with one logo, offline help and manual. See the [dev17 candidate](#display-and-home-page-in-075dev17) for the smaller installation. The direct browser needs no Nano-X software. WebNX needs a compatible Nano-X server, but it runs without the console browser.
 
 We maintain both browsers in this repository. They share the browser engine, receive common fixes together and use the same version number. We build and publish both packages in parallel. Display-specific changes stay with the affected browser.
 
@@ -201,7 +201,7 @@ These navigation shortcuts apply to normal page browsing. In an address or text 
 web [-video auto|cga|cga4|cga4-gray|ega|ega-mono|vga|vga-mono|tandy|pcjr] [-invert] [-noimages] [http://URL or local-file]
 ```
 
-### Display and home page in 0.7.5dev16
+### Display and home page in 0.7.5dev17
 
 Plain `web` uses the ELKS `MODE` setting. If it is empty or unset, the browser checks for VGA, EGA, reserved Tandy/PCjr video memory and finally CGA. If a display setting is invalid or unavailable, check `echo $MODE` and try `web -video auto`. A command-line selection applies to that launch only. Existing launchers can still use `-video cga -invert`. The interactive display menu is on the MartyPC test disk.
 
@@ -210,6 +210,8 @@ The dev16 candidate installs only the selected executable and its manual. No app
 **To start without network access**, run `web about:home` or `webnx about:home`. This opens the built-in guide with working links and a checkbox. Ctrl-G opens it while browsing and Ctrl-B returns. When the default web request fails, the guide opens after the network error or timeout. A file or URL you provide takes priority and reports its own errors.
 
 A local page can open faster and works offline. Create the matching directory yourself if you want a personal page. Save any edited files owned by older packages before upgrading. Keep your custom HTML as `home.htm` with any images it needs alongside it. The dev16 packages do not own those files.
+
+In dev17 the console welcome and colour demonstration pages use a colour GIF as the standard HTML image. For monochrome and blue/yellow CGA, `web` selects the `data-mono-src` image instead. Only one logo is requested. This applies to local pages and the hosted console pages. WebNX retains its own artwork.
 
 ### Four-colour CGA
 
