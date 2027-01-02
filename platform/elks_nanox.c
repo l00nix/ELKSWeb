@@ -19,6 +19,7 @@ static int resize_w, resize_h, windowed, mapped, wait_for_frame;
 #define MIN_WINDOW_W 240
 #define MIN_WINDOW_H 120
 static GR_GC_ID gc;
+static int bitmap_background = -1;
 static int clip_right, clip_top, clip_bottom, color = -1;
 static int exposed, closed, pending_mouse;
 static const char *error;
@@ -197,6 +198,7 @@ int ew_platform_init(const char *mode)
         return -1;
     }
     GrSetGCUseBackground(gc, GR_FALSE);
+    bitmap_background = -1;
     return 0;
 }
 
@@ -408,29 +410,59 @@ static int bitmap_color_row(int x, int y, const unsigned char *line,
     /* Keep scratch space bounded. A colour bitmap replaces all the short
      * strokes of that colour while preserving transparent source pixels. */
     GR_BITMAP bits[16][20];
-    unsigned used = 0;
+    static const unsigned flags[16] = {
+        1U,2U,4U,8U,16U,32U,64U,128U,
+        256U,512U,1024U,2048U,4096U,8192U,16384U,32768U
+    };
+    GR_BITMAP drawbit = 0x8000U;
+    unsigned used = 0, word = 0;
     int words = (width + 15) / 16;
     int runs = 0, colors = 0, last = -1, i;
+    int base = -1;
     unsigned phase = x & 1;
     if (width > 320) return 0;
     for (i = 0; i < width; ++i) {
-        unsigned n = phase + i;
-        int ink = (!mask || (mask[i>>3] & (0x80U >> (i&7))))
-                  ? (line[n>>1] >> ((n&1) ? 0 : 4)) & 15 : -1;
+        int ink;
+        if (phase) ink = *line++ & 15;
+        else ink = *line >> 4;
+        phase ^= 1;
+        if (mask && !(mask[i>>3] & (0x80U >> (i&7)))) ink = -1;
         if (ink >= 0) {
-            unsigned flag = 1U << ink;
+            unsigned flag = flags[ink];
             if (!(used & flag)) {
                 memset(bits[ink], 0, words * sizeof(GR_BITMAP));
                 used |= flag;
                 ++colors;
             }
             if (ink != last) ++runs;
-            bits[ink][i>>4] |= 0x8000U >> (i&15);
+            bits[ink][word] |= drawbit;
+        }
+        if (!(drawbit >>= 1)) {
+            drawbit = 0x8000U;
+            ++word;
         }
         last = ink;
     }
     /* Solid runs are cheaper as lines, especially for flat logos. */
     if (runs <= 2 * colors * rows) return 0;
+    /* An opaque row can replace its first two colour masks with one
+     * foreground/background bitmap. The remaining masks still use COPY
+     * with transparent zero bits. Never fill behind a transparent GIF. */
+    if (!mask && colors >= 2 && width >= 64) {
+        int row, fg;
+        for (base = 0; !(used & (1U << base)); ++base) {}
+        for (fg = base + 1; !(used & (1U << fg)); ++fg) {}
+        if (bitmap_background != base) {
+            GrSetGCBackground(gc, palette[base]);
+            bitmap_background = base;
+        }
+        foreground(fg);
+        GrSetGCUseBackground(gc, GR_TRUE);
+        for (row = 0; row < rows; ++row)
+            GrBitmap(window, gc, x, y + row, width, 1, bits[fg]);
+        GrSetGCUseBackground(gc, GR_FALSE);
+        used &= ~((1U << base) | (1U << fg));
+    }
     for (i = 0; i < 16; ++i) {
         if (used & (1U << i)) {
             foreground(i);
