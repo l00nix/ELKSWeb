@@ -205,11 +205,11 @@ web [-video auto|cga|cga4|cga4-gray|ega|ega-mono|vga|vga-mono|tandy|pcjr] [-inve
 
 Plain `web` uses the ELKS `MODE` setting. If it is empty or unset, the browser checks for VGA, EGA, reserved Tandy/PCjr video memory and finally CGA. If a display setting is invalid or unavailable, check `echo $MODE` and try `web -video auto`. A command-line selection applies to that launch only. Existing launchers can still use `-video cga -invert`. The interactive display menu is on the MartyPC test disk.
 
-The dev16 candidate installs only the selected executable and its manual. No application directory is required. With no address supplied, each browser looks for a personal `home.htm`, then a local `welcome.htm` in `/lib/web/` or `/lib/webnx/`. If neither exists it contacts the [ELKSWeb](http://elksweb.8088retro.com/web/) or [WebNX](http://elksweb.8088retro.com/webnx/) welcome page over plain HTTP. The logos, keyboard notes, memory tips and console colour demo are hosted there.
+Starting with dev16, each package installs only its executable and manual. No application directory is required. With no address supplied, each browser looks for a personal `home.htm`, then a local `welcome.htm` in `/lib/web/` or `/lib/webnx/`. If neither exists it contacts the [ELKSWeb](http://elksweb.8088retro.com/web/) or [WebNX](http://elksweb.8088retro.com/webnx/) welcome page over plain HTTP. The logos, keyboard notes, memory tips and console colour demo are hosted there.
 
 **To start without network access**, run `web about:home` or `webnx about:home`. This opens the built-in guide with working links and a checkbox. Ctrl-G opens it while browsing and Ctrl-B returns. When the default web request fails, the guide opens after the network error or timeout. A file or URL you provide takes priority and reports its own errors.
 
-A local page can open faster and works offline. Create the matching directory yourself if you want a personal page. Save any edited files owned by older packages before upgrading. Keep your custom HTML as `home.htm` with any images it needs alongside it. The dev16 packages do not own those files.
+A local page can open faster and works offline. Create the matching directory yourself if you want a personal page. Save any edited files owned by older packages before upgrading. Keep your custom HTML as `home.htm` with any images it needs alongside it. Those personal files remain outside the package.
 
 In dev17 the console welcome and colour demonstration pages use a colour GIF as the standard HTML image. For monochrome and blue/yellow CGA, `web` selects the `data-mono-src` image instead. Only one logo is requested. This applies to local pages and the hosted console pages. WebNX retains its own artwork.
 
