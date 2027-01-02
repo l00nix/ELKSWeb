@@ -252,6 +252,27 @@ class BrowserFailures(unittest.TestCase):
             self.assertEqual(self.lib.qa_title(),b'Safe home')
             self.assertEqual(self.lib.qa_links(),1)
 
+    def test_image_limit_keeps_links_and_cached_images_and_resets(self):
+        gif=(ROOT/'share/elksweb.gif').read_bytes()
+        with tempfile.TemporaryDirectory() as folder:
+            page=pathlib.Path(folder)/'many.htm'
+            for i in range(9):
+                (page.parent/f'{i}.gif').write_bytes(gif)
+            page.write_text('<title>Gallery</title>'+''.join(
+                f'<img src="{i}.gif" alt="Picture {i}">' for i in [0,0,1,2,3,4,5,6,7,8,0])+
+                '<a href="read.htm">Keep reading</a>')
+            self.assertEqual(self.lib.qa_browser_load(os.fsencode(page)),1)
+            self.assertIn(b'Image limit',self.lib.qa_browser_status())
+            self.assertEqual(self.lib.qa_links(),1)
+            for i in range(9):
+                index=self.lib.ew_image_lookup(os.fsencode(page.parent/f'{i}.gif'),None,None)
+                self.assertEqual(index,i if i<8 else -1)
+            self.assertEqual(self.lib.qa_browser_load(os.fsencode(self.next)),1)
+            self.assertEqual(self.lib.qa_browser_status(),b'')
+            self.lib.qa_browser_back()
+            self.assertEqual(self.lib.qa_title(),b'Gallery')
+            self.assertIn(b'Image limit',self.lib.qa_browser_status())
+
     def test_inline_memory_errors_cover_url_input_pixels_and_workspace(self):
         # Release logo has no transparency: URL table, compressed input,
         # bitmap and LZW workspace are the four image allocations on reload.

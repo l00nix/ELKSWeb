@@ -253,7 +253,7 @@ void ew_images_load(void) {
     }
     len = strlen(url) + 1;
     if (!image_urls || len > url_space - url_used) {
-      document_fail("Low memory. Images skipped");
+      document_fail("Not enough memory for images");
       break;
     }
     index = image_count++;
