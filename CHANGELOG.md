@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.5dev16 — development candidate
+
+- Stage only one executable and one manual per browser. Keep console and Nano-X installations independent.
+- Prefer personal local pages. Otherwise fetch the welcome page and display-specific artwork from elksweb.8088retro.com.
+- Provide an interactive offline guide on Ctrl-G, on default connection failure or at `about:home`.
+- Treat local paths entered in the address bar as files even while viewing an online page.
+
 ## 0.7.5dev15 — development candidate
 
 - Start `web` using `MODE` or hardware detection. Keep `-video` for per-launch overrides.
