@@ -10,10 +10,7 @@ from test_core_regression import OneHTTP
 class Shortcuts:
     @classmethod
     def setUpClass(cls):
-        cls.helpdir = tempfile.TemporaryDirectory(prefix='ew-help-')
-        cls.helpfile = Path(cls.helpdir.name) / 'keys.htm'
-        cls.helpfile.write_bytes((repaint.ROOT/'share/keys.htm').read_bytes())
-        cls.defines = list(getattr(cls, 'backend', [])) + [f'-DEW_HELP_PAGE="{cls.helpfile}"']
+        cls.defines = list(getattr(cls, 'backend', [])) + ['-DEW_HOME_URL="http://127.0.0.1:1/closed"']
         repaint.RepaintRegions.setUpClass.__func__(cls)
         cls.lib.qa_field_value.restype = C.c_char_p
         cls.lib.qa_download_filename.restype = C.c_char_p
@@ -21,7 +18,6 @@ class Shortcuts:
     @classmethod
     def tearDownClass(cls):
         repaint.RepaintRegions.tearDownClass.__func__(cls)
-        cls.helpdir.cleanup()
 
     setUp = repaint.RepaintRegions.setUp
     tearDown = repaint.RepaintRegions.tearDown
@@ -64,23 +60,34 @@ class Shortcuts:
             f = Path(d)/'original.htm';f.write_text('<title>Original</title>Original')
             self.assertEqual(self.lib.qa_repaint_load(('file:'+str(f)).encode()), 1)
             self.ctrl('g')
-            self.assertIn(b'keys.htm', self.lib.qa_current_url())
+            self.assertIn(b'about:home', self.lib.qa_current_url())
             self.assertNotIn(b'http:', self.lib.qa_current_url())
             self.ctrl('b');self.assertIn(b'original.htm', self.lib.qa_current_url())
-            self.ctrl('f');self.assertIn(b'keys.htm', self.lib.qa_current_url())
-        # The initial fixture uses an HTTP base: help must still be a local file.
+            self.ctrl('f');self.assertIn(b'about:home', self.lib.qa_current_url())
+        # The initial fixture uses an HTTP base: help must remain internal.
         self.prepare();self.ctrl('g')
         self.assertNotIn(b'http:', self.lib.qa_current_url())
         self.assertEqual(self.lib.qa_address_status(), b'')
 
-    def test_missing_help_preserves_current_page(self):
-        self.prepare();url=self.lib.qa_current_url()
-        hidden=self.helpfile.with_suffix('.bak');self.helpfile.rename(hidden)
-        try:
-            self.ctrl('g')
-            self.assertEqual(self.lib.qa_current_url(), url)
-            self.assertIn(b'help missing', self.lib.qa_address_status())
-        finally:hidden.rename(self.helpfile)
+    def test_failed_default_load_falls_back_but_explicit_url_reports_failure(self):
+        self.prepare()
+        self.assertEqual(self.lib.qa_repaint_initial_load(None), 1)
+        self.assertEqual(self.lib.qa_current_url(), b'about:home')
+        self.assertIn(b'Offline guide', self.lib.qa_address_status())
+        self.assertEqual(self.lib.qa_repaint_initial_load(b'file:/nonexistent-16.htm'),0)
+        self.assertIn(b'Cannot open',self.lib.qa_address_status())
+
+    def test_builtin_demo_is_interactive_and_reloadable(self):
+        self.prepare()
+        self.assertEqual(self.lib.qa_repaint_load(b'about:home'),1)
+        self.ctrl('n')
+        self.ctrl('n')
+        self.lib.qa_shortcut(13)
+        self.assertEqual(self.lib.qa_current_url(),b'about:home#try')
+        self.ctrl('r')
+        self.assertEqual(self.lib.qa_current_url(),b'about:home#try')
+        self.ctrl('b')
+        self.assertEqual(self.lib.qa_current_url(),b'about:home')
 
     def test_reload_requests_same_http_url_without_growing_history(self):
         page=b'<title>Reload</title>Hello'

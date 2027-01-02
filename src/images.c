@@ -4,6 +4,7 @@
 #include "../font/body_font.h"
 #include "elks_platform.h"
 #include "elksweb.h"
+#include "version.h"
 #include <string.h>
 #include <stdio.h>
 #include <unistd.h>
@@ -194,11 +195,12 @@ static int load_image(const char *url, struct ew_gif *image,
   if (size <= 0 || !compressed) goto done;
   ew_image_dimensions(compressed, (unsigned)size, width, height);
 #ifndef ELKSWEB_NANOX
-  /* Give the bundled two-ink logo solid yellow paper in blue/yellow CGA.
+  /* Give the online or local two-ink logo solid yellow paper in blue/yellow CGA.
    * Change the white palette entry once, before decoding. Other GIFs keep
    * their normal dithering. The file and the monochrome renderer are untouched. */
   if (ew_color == EW_COLOR_CGA_GRAY && size >= 19 &&
-      !strcmp(!strncmp(url, "file://", 7) ? url + 7 : url, "/lib/web/elksweb.gif") &&
+      (!strcmp(url, EW_HOME_URL "elksweb.gif") ||
+       !strcmp(!strncmp(url, "file://", 7) ? url + 7 : url, "/lib/web/elksweb.gif")) &&
       (compressed[10] & 0x87) == 0x80 &&
       compressed[13] == 255 && compressed[14] == 255 && compressed[15] == 255)
     compressed[15] = 85;
