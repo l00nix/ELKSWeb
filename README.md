@@ -7,7 +7,7 @@
 
 # ELKSWeb and WebNX
 
-ELKSWeb is a graphical browser for [ELKS](https://github.com/ghaerr/elks) on 8086-class machines. It is written in C and uses the native ELKS IA16 toolchain. It was inspired by the [ELKS browser discussion](https://github.com/ghaerr/elks/discussions/2185) and [MicroWeb](https://github.com/jhhoward/MicroWeb).
+ELKSWeb is a graphical browser for [ELKS](https://github.com/ghaerr/elks) on 8086-class machines. Run `web` on the graphics console or `webnx` in a Nano-X window. It is written in C and uses the native ELKS IA16 toolchain. It was inspired by the [ELKS browser discussion](https://github.com/ghaerr/elks/discussions/2185) and [MicroWeb](https://github.com/jhhoward/MicroWeb).
 
 ## Installing the browsers
 
@@ -19,7 +19,7 @@ The [8088retro testing catalogue](http://ept.8088retro.com/nightly/index) splits
 
 We maintain both browsers in this repository. They share the browser engine, receive common fixes together and use the same version number. We build and publish both packages in parallel. Display-specific changes stay with the affected browser.
 
-To test, set `REPO=http://ept.8088retro.com` in `/etc/ept.cfg` and check `ept list -n` for **both** dev9 packages. Choose one package or install both with `ept install -n elksweb webnx`.
+To test, set `REPO=http://ept.8088retro.com` in `/etc/ept.cfg` and check `ept list -n` for the available development versions. Choose one package or install both with `ept install -n elksweb webnx`.
 
 | Browser | Install for testing | Run | Manual | Welcome page |
 | --- | --- | --- | --- | --- |
@@ -201,21 +201,25 @@ These navigation shortcuts apply to normal page browsing. In an address or text 
 web [-video auto|cga|cga4|cga4-gray|ega|ega-mono|vga|vga-mono|tandy|pcjr] [-invert] [-noimages] [http://URL or local-file]
 ```
 
-Without `-video`, choose a listed mode or press Enter for the default. Q followed by Enter quits. From 0.7.5dev10, `-video auto` picks VGA, EGA, reserved Tandy/PCjr or CGA in that order. Select 2 for EGA colour or 6 for monochrome. Unsupported modes fail before graphics mode changes.
+### Display and home page in 0.7.5dev15
 
-### Four-colour CGA in 0.7.5dev14
+Plain `web` uses the ELKS `MODE` setting. If it is empty or unset, the browser checks for VGA, EGA, reserved Tandy/PCjr video memory and finally CGA. If a display setting is invalid or unavailable, check `echo $MODE` and try `web -video auto`. A command-line selection applies to that launch only. Existing launchers can still use `-video cga -invert`. The interactive display menu is on the MartyPC test disk.
+
+For a personal start page, create `/lib/web/home.htm` or `/lib/webnx/home.htm`. Each browser checks its own file before opening its packaged `welcome.htm`. An address or file given on the command line takes priority. Press Ctrl-G for keyboard and memory help and Ctrl-B to return. The colour demo and chart are available under `share/` in the source tree.
+
+### Four-colour CGA
 
 | Display | Direct browser | Nano-X server mode |
 | --- | --- | --- |
-| 640×200 monochrome | `web -video cga` (1) | `MODE=CGA MONOMODE=1` |
-| 320×200 black, cyan, magenta and white | `web -video cga4` (7) | `MODE=CGA4` |
-| 320×200 blue, green, red and yellow | `web -video cga4-gray` (8) | `MODE=CGA4-GRAY` |
+| 640×200 monochrome | `MODE=CGA web` | `MODE=CGA MONOMODE=1` |
+| 320×200 black, cyan, magenta and white | `MODE=CGA4 web` | `MODE=CGA4` |
+| 320×200 blue, green, red and yellow | `MODE=CGA4-GRAY web` | `MODE=CGA4-GRAY` |
 
 The last mode alternates blue and yellow pixels to simulate grey in images and keeps the reading area solid. The direct browser selects BIOS mode 4. WebNX uses the running server's palette. The MartyPC test disk includes a modified CGA Nano-X server for these two modes. A stock monochrome server cannot switch to colour by starting WebNX. Press Ctrl-W to toggle fullscreen in WebNX.
 
-On the direct console, text appears while GIFs load. Open `/lib/web/color.htm` to check all 16 colours. From 0.7.5dev11, the welcome page loads just one logo. Blue/yellow CGA (`cga4-gray`) displays the monochrome artwork in solid blue on yellow. Standard CGA4, EGA, VGA, Tandy and PCjr colour modes use the colour logo. Monochrome CGA, `ega-mono` and `vga-mono` use the black and white logo. In 0.7.5dev13 both 160×54 logos use the yellow-globe artwork. The colour GIF uses solid IBM colours and occupies 777 bytes. The monochrome GIF occupies 584 bytes. The welcome page and colour demo draw the logo at 160×39 on EGA to compensate for its taller pixels on a 4:3 display. CGA uses 160×27 and VGA uses 160×54. WebNX keeps its own artwork. For the same dimensions, an opaque colour GIF takes four times the image memory of a monochrome one. On a memory-limited EGA machine, try `web -video ega-mono` or add `-noimages` to skip pictures.
+On the direct console, text appears while GIFs load. From 0.7.5dev11, the welcome page loads just one logo. Blue/yellow CGA (`cga4-gray`) displays the monochrome artwork in solid blue on yellow. Standard CGA4, EGA, VGA, Tandy and PCjr colour modes use the colour logo. Monochrome CGA, `ega-mono` and `vga-mono` use the black and white logo. In 0.7.5dev13 both 160×54 logos use the yellow-globe artwork. The colour GIF uses solid IBM colours and occupies 777 bytes. The monochrome GIF occupies 584 bytes. The welcome page and colour demo draw the logo at 160×39 on EGA to compensate for its taller pixels on a 4:3 display. CGA uses 160×27 and VGA uses 160×54. WebNX keeps its own artwork. For the same dimensions, an opaque colour GIF takes four times the image memory of a monochrome one. On a memory-limited EGA machine, try `web -video ega-mono` or add `-noimages` to skip pictures.
 
-When the kernel confirms a Tandy or PCjr video reservation the selector also lists `4`, the 320×200 16-colour mode, and Enter alone selects it. `-video tandy` and `-video pcjr` are the same mode. The console welcome page links to `/lib/web/color.htm` for colour demonstrations. Colour images are stored at four bits per pixel, reduced while decoding to fit 616 pixels on VGA or 304 pixels on Tandy/PCjr, with a 200-row storage limit. Decoded pixel buffers are capped at 80 KB per page; transparency masks, compressed input and decoder working memory are additional. Images are retried at lower resolutions when memory is short, but can still become placeholders if all attempts fail.
+`-video tandy` and `-video pcjr` both select 320×200 with 16 colours and require a kernel video reservation. Colour images are stored at four bits per pixel, reduced while decoding to fit 616 pixels on VGA or 304 pixels on Tandy/PCjr, with a 200-row storage limit. Decoded pixel buffers are capped at 80 KB per page; transparency masks, compressed input and decoder working memory are additional. Images are retried at lower resolutions when memory is short, but can still become placeholders if all attempts fail.
 
 Keyboard notes for these machines: the PCjr kernel reads keys through the BIOS, so ELKSWeb uses translated keys there automatically. On a Tandy the original 90-key keyboard's arrow and Home scan codes are accepted as well as the XT ones; set `ELKSWEB_KEYBOARD=xt` to disable that, or `ELKSWEB_KEYBOARD=tandy` to force it.
 

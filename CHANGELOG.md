@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.5dev15 — development candidate
+
+- Start `web` using `MODE` or hardware detection. Keep `-video` for per-launch overrides.
+- Allocate less memory for short link lists and image addresses. Report skipped images when a page exceeds the cache limit.
+- Allow each browser to use a personal `home.htm`. Ship shorter welcome pages and generate independent offline help from one source. Keep the colour demo and chart in the source tree.
+
 ## 0.7.5dev8 — development candidate
 
 - Integrate [PR #16](https://github.com/l00nix/ELKSWeb/pull/16): batch identical opaque GIF rows into clipped spans. Use bounded colour bitmap drawing across Nano-X display modes when it reduces requests.
