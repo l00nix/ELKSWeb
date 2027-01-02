@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.5dev18 — development candidate
+
+- Use one 160×54 transparent blue-and-black console logo. Read ordinary HTML image sources and dimensions on every page. Drop the custom source and EGA height attributes and the palette change tied to a filename.
+- Speed up transparent colour GIFs in both browsers by prefilling solid transparent backgrounds on full frames, decoding repeated colours in pairs and copying aligned masks and pixel rows at natural width. Skip fully transparent rows and empty aligned groups on planar displays.
+
 ## 0.7.5dev17 — development candidate
 
 - Use the colour logo by default on the hosted ELKSWeb welcome and colour demo pages. Monochrome and blue/yellow CGA select the two-colour GIF before downloading. Existing local pages can still specify a colour alternative.

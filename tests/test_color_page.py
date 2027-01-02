@@ -165,6 +165,21 @@ class ColorImages(unittest.TestCase):
             self.lib.ew_images_clear()
             width.value, height.value = 320, 200
 
+    def test_transparent_wordmark_with_clipped_mask_phases(self):
+        blob = (ROOT/'share/elksweb.gif').read_bytes()
+        rgba = Image.open(io.BytesIO(blob)).convert('RGBA')
+        self.lib.ew_images_clear()
+        self.assertEqual(self.lib.color_load(0, blob, len(blob)), 0)
+        inks = {(0,0,170): 1, (0,0,0): 0}
+        expected = [[inks[p[:3]] if p[3] else -1
+                     for p in (rgba.getpixel((x,y)) for x in range(160))]
+                    for y in range(54)]
+        self.assertEqual(self.stored(), expected)
+        for x in (-16, -9, -8, -1, 0, 1, 171):
+            self.check_draw(expected, 160, 54, x, 32, 32, 188)
+            self.check_draw(expected, 160, 39, x, 27, 32, 66)
+        self.lib.ew_images_clear()
+
     def test_webnx_logo_transparency_and_odd_width(self):
         blob = (ROOT/'share/nanox/webnx.gif').read_bytes()
         rgba = Image.open(io.BytesIO(blob)).convert('RGBA')

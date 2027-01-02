@@ -15,7 +15,7 @@ For normal use, run `ept install elksweb`. Stable EPT package 0.7.2 includes bot
 
 ## Separate nightly packages
 
-The [8088retro testing catalogue](http://ept.8088retro.com/nightly/index) splits the browsers starting with **0.7.5dev9**. Through dev15, each has its own executable, welcome page with one logo, offline help and manual. See the [dev17 candidate](#display-and-home-page-in-075dev17) for the smaller installation. The direct browser needs no Nano-X software. WebNX needs a compatible Nano-X server, but it runs without the console browser.
+The [8088retro testing catalogue](http://ept.8088retro.com/nightly/index) splits the browsers starting with **0.7.5dev9**. Through dev15, each has its own executable, welcome page with one logo, offline help and manual. See the [dev18 candidate](#display-and-home-page-in-075dev18) for the smaller installation. The direct browser needs no Nano-X software. WebNX needs a compatible Nano-X server, but it runs without the console browser.
 
 We maintain both browsers in this repository. They share the browser engine, receive common fixes together and use the same version number. We build and publish both packages in parallel. Display-specific changes stay with the affected browser.
 
@@ -201,7 +201,7 @@ These navigation shortcuts apply to normal page browsing. In an address or text 
 web [-video auto|cga|cga4|cga4-gray|ega|ega-mono|vga|vga-mono|tandy|pcjr] [-invert] [-noimages] [http://URL or local-file]
 ```
 
-### Display and home page in 0.7.5dev17
+### Display and home page in 0.7.5dev18
 
 Plain `web` uses the ELKS `MODE` setting. If it is empty or unset, the browser checks for VGA, EGA, reserved Tandy/PCjr video memory and finally CGA. If a display setting is invalid or unavailable, check `echo $MODE` and try `web -video auto`. A command-line selection applies to that launch only. Existing launchers can still use `-video cga -invert`. The interactive display menu is on the MartyPC test disk.
 
@@ -211,7 +211,7 @@ Starting with dev16, each package installs only its executable and manual. No ap
 
 A local page can open faster and works offline. Create the matching directory yourself if you want a personal page. Save any edited files owned by older packages before upgrading. Keep your custom HTML as `home.htm` with any images it needs alongside it. Those personal files remain outside the package.
 
-In dev17 the console welcome and colour demonstration pages use a colour GIF as the standard HTML image. For monochrome and blue/yellow CGA, `web` selects the `data-mono-src` image instead. Only one logo is requested. This applies to local pages and the hosted console pages. WebNX retains its own artwork.
+The dev18 console pages use a single transparent blue-and-black GIF. The HTML supplies the same `src` on every display. Older pages still load the standard `src` and the renderer ignores the previous custom image attributes. WebNX keeps its own artwork. The MartyPC test disk includes local home pages to preview both builds independently of the hosted version.
 
 ### Four-colour CGA
 
@@ -223,7 +223,7 @@ In dev17 the console welcome and colour demonstration pages use a colour GIF as 
 
 The last mode alternates blue and yellow pixels to simulate grey in images and keeps the reading area solid. The direct browser selects BIOS mode 4. WebNX uses the running server's palette. The MartyPC test disk includes a modified CGA Nano-X server for these two modes. A stock monochrome server cannot switch to colour by starting WebNX. Press Ctrl-W to toggle fullscreen in WebNX.
 
-On the direct console, text appears while GIFs load. From 0.7.5dev11, the welcome page loads just one logo. Blue/yellow CGA (`cga4-gray`) displays the monochrome artwork in solid blue on yellow. Standard CGA4, EGA, VGA, Tandy and PCjr colour modes use the colour logo. Monochrome CGA, `ega-mono` and `vga-mono` use the black and white logo. In 0.7.5dev13 both 160×54 logos use the yellow-globe artwork. The colour GIF uses solid IBM colours and occupies 777 bytes. The monochrome GIF occupies 584 bytes. The welcome page and colour demo draw the logo at 160×39 on EGA to compensate for its taller pixels on a 4:3 display. CGA uses 160×27 and VGA uses 160×54. WebNX keeps its own artwork. For the same dimensions, an opaque colour GIF takes four times the image memory of a monochrome one. On a memory-limited EGA machine, try `web -video ega-mono` or add `-noimages` to skip pictures.
+The console shows text while GIFs load. In dev18 the 661-byte `elksweb.gif` uses the browser's normal palette mapping. The blue/yellow CGA mode shows solid blue artwork on yellow. Monochrome CGA displays the 160×54 image at 160×27. EGA and VGA both use the requested 160×54 size, so the globe looks taller on EGA. The transparency mask costs 1,080 bytes while the image is decoded and displayed. For transparent colour GIFs the decoder skips runs of a prefilled solid transparent colour, and the renderer can copy aligned rows of pixels and coverage without resampling.
 
 `-video tandy` and `-video pcjr` both select 320×200 with 16 colours and require a kernel video reservation. Colour images are stored at four bits per pixel, reduced while decoding to fit 616 pixels on VGA or 304 pixels on Tandy/PCjr, with a 200-row storage limit. Decoded pixel buffers are capped at 80 KB per page; transparency masks, compressed input and decoder working memory are additional. Images are retried at lower resolutions when memory is short, but can still become placeholders if all attempts fail.
 

@@ -5,15 +5,14 @@ Original artwork generated for this project using OpenAI image generation,
 no official ELKS artwork was copied or embedded. This is an ELKSWeb mark,
 not an official ELKS logo or endorsement.
 
-Both runtime logos use artwork/elksweb-wordmark-yellow-globe.png.
-The 160x54 GIFs share one silhouette. elksweb.gif is black and white.
-elkswebc.gif uses solid IBM RGBI colours, with an ochre edge on the yellow.
-The direct browser displays the logos at 160x39 in EGA modes and 160x27
-on CGA. Regenerate with node toolchain/logos.cjs (pngjs 7 and omggif 1).
+The 160x54 elksweb.gif uses artwork/elksweb-wordmark-yellow-globe.png.
+The transparent version selected for dev18 has blue ELKS lettering and
+a black globe and Web. Regenerate with node toolchain/logos.cjs
+(pngjs 7 and omggif 1).
 Distributed under GPL-2.0-or-later, as is ELKSWeb. See COPYING.
 
 The chart.gif swatch shows all sixteen IBM RGBI colours.
 
 WebNX: share/nanox/webnx.gif is the 303x101 transparent GIF contributed by
 astrobleem in PR #6 (commit dcf132ac17e9aa014546c0378661658e6364c805).
-It is installed as /lib/web/webnx.gif for the Nano-X pages.
+It is used by the separate WebNX welcome page.

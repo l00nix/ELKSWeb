@@ -202,6 +202,20 @@ class ColorGif(unittest.TestCase):
                     if transparent:
                         self.assertEqual(mask[y], [n != 3 for n in expected])
 
+    def test_transparent_run_boundaries_and_prefilled_colour(self):
+        # First-frame transparent colour need not equal canvas background.
+        for w in (7, 8, 9, 63, 160, 301):
+            ink = lambda x, y: 6 if y % 3 == 0 or x < y or x >= w-y else 1
+            picture = indexed(w, 33, RGBI, ink)
+            data = gif(picture, transparency=6, optimize=False, interlace=True)
+            for limit in (w, w//2):
+                pix, mask = self.decode(data, limit, 200)
+                for y,row in enumerate(pix):
+                    sy = (y*33+len(pix)-1)//len(pix)
+                    want = [ink((x*w+len(row)-1)//len(row), sy) for x in range(len(row))]
+                    self.assertEqual(row, want)
+                    self.assertEqual(mask[y], [k != 6 for k in want])
+
     def test_exact_palette_colors_are_never_dithered(self):
         image = indexed(64, 32, RGBI, lambda x, y: (x//4 + y) % 16)
         pixels, opacity = self.decode(gif(image))
