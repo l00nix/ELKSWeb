@@ -1095,13 +1095,7 @@ static void key(int k) {
     return;
   }
   if (k == EW_CTRL('G')) {
-#define EW_WELCOME_PAGE EW_DATA_DIR "welcome.htm"
-#ifndef EW_HELP_PAGE
-#define EW_HELP_PAGE EW_DATA_DIR "keys.htm"
-#endif
-    /* An incomplete installation must not replace the current document. */
-    if (access(EW_HELP_PAGE, R_OK)) message("Keyboard help missing: reinstall " EW_PACKAGE);
-    else load("file:" EW_HELP_PAGE, NULL, 1);
+    load("about:home", NULL, 1);
     return;
   }
   if (k == EW_CTRL('B') || k == EW_CTRL('F')) {
@@ -1383,7 +1377,12 @@ static void mouse_event(const struct ew_mouse_event *event) {
 static int load_initial(const char *url) {
   int result;
   opening_page = 1;
-  result = load(url, NULL, 1);
+  /* Never replace a user-selected file or URL after an error. */
+  result = load(url ? url : EW_HOME_URL, NULL, 1);
+  if (!url && !result && !stopping) {
+    result = load("about:home", NULL, 1);
+    if (result) message("Welcome unavailable. Offline guide");
+  }
   opening_page = 0;
 #ifdef ELKSWEB_NANOX
   /* Coalesce damage seen while loading into the first complete page paint. */
@@ -1435,21 +1434,17 @@ int main(int argc, char **argv) {
     } else
       url = argv[i];
   }
-  /* home.htm belongs to the user. Packages install only welcome.htm. */
+  /* Personal pages take precedence and are never package-owned. */
   if (!url && !access(EW_DATA_DIR "home.htm", R_OK))
     url = EW_DATA_DIR "home.htm";
-  if (!url && access(EW_WELCOME_PAGE, R_OK) != 0) {
-    fputs(EW_APP_NAME ": missing " EW_WELCOME_PAGE ". Reinstall " EW_PACKAGE
-          " or supply a URL or local file.\n", stderr);
-    return 1;
-  }
+  if (!url && !access(EW_DATA_DIR "welcome.htm", R_OK))
+    url = EW_DATA_DIR "welcome.htm";
   k=ew_platform_init(video_mode);
   if (k) {
     if (k<0) fprintf(stderr, EW_APP_NAME ": %s\n", ew_platform_error());
     ew_source_free();
     return k<0 ? 1 : 0;
   }
-  if (!url) url = EW_WELCOME_PAGE;
   signal(SIGINT, stopped);
   signal(SIGTERM, stopped);
   strcpy(ew_doc.title, EW_APP_NAME " " EW_VERSION);

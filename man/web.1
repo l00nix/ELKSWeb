@@ -7,8 +7,11 @@ web - graphical web browser for the ELKS console
 .SH DESCRIPTION
 Run web at the local console. It reads MODE, or detects the adapter
 when MODE is unset. Check MODE if the display is unavailable.
-With no address it opens /lib/web/home.htm if present, otherwise
-/lib/web/welcome.htm. Ctrl-G opens offline help.
+With no address it opens /lib/web/home.htm or a local
+/lib/web/welcome.htm if present. Otherwise it requests
+http://elksweb.8088retro.com/web/ over plain HTTP.
+If unavailable, it opens the built-in guide. Ctrl-G opens that
+guide at any time. Run web about:home to start offline.
 .SH DISPLAY
 CGA uses 640x200 monochrome. CGA4 uses cyan and magenta.
 CGA4-GRAY uses blue and yellow. Both colour modes use 320x200.

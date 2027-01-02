@@ -1,4 +1,5 @@
 #include "elksweb.h"
+#include "version.h"
 #include <arpa/inet.h>
 #include <ctype.h>
 #include <errno.h>
@@ -503,6 +504,26 @@ static int32_t fetch(const char *url, char EW_FAR *out, uint32_t cap, char *fina
     return -1;
   }
   strcpy(current, url);
+  /* An internal document uses the ordinary parser, link and history paths.
+   * Restrict it to HTML navigation, never an image or a download. */
+  if (segmented_output && !post && !strncmp(url, "about:home", 10) &&
+      (!url[10] || url[10] == '#')) {
+    static const char guide[] =
+      "<title>Offline guide</title><center><b>" EW_APP_NAME " " EW_VERSION
+      "</b></center><p><a href='" EW_HOME_URL "'>Online welcome</a> | "
+      "<a href='#try'>Try a form</a></p>"
+      "<p>Ctrl-L opens an address or file. Tab selects a link. Enter opens it.</p>"
+      "<p>Ctrl-B back, Ctrl-R reload, Esc exit.</p>"
+      "<p>Use Page Down to scroll. For local files enter a path like /root/test.htm.</p>"
+      "<p><a name='try'>Offline demo</a></p>"
+      "<form><input type='checkbox'> Check me</form>"
+      "<p>Tab to the box. Press Space to toggle it.</p>"
+      "<a href='about:home'>Back to top</a>";
+    for (n = 0; n < sizeof(guide); ++n)
+      if (store_byte(out, n, guide[n])) goto done;
+    result = sizeof(guide)-1;
+    goto done;
+  }
   while (1) {
     if (!ew_url_scheme(current) || ci_prefix(current, "file:")) {
       path = current;
@@ -574,6 +595,12 @@ static int32_t fetch(const char *url, char EW_FAR *out, uint32_t cap, char *fina
     }
     if (result < 0)
       break;
+    if (!strcmp(url, EW_HOME_URL) &&
+        (response_status >= 400 || (response_status < 300 &&
+         (!result || response_type != EW_CONTENT_HTML)))) {
+      result = fail("Welcome page unavailable");
+      break;
+    }
     if (!location[0] || response_status < 300 || response_status >= 400)
       break;
     if (++hops > 5) {

@@ -11,15 +11,5 @@ case ${2:-both} in
 esac
 mkdir -p "$dest/lib/man1"
 for client in $clients; do
-    dir="$dest/lib/$client"
-    mkdir -p "$dir"
-    if [ "$client" = web ]; then
-        cp "$base/share/welcome.htm" "$base/share/elksweb.gif" "$dir/"
-        cp "$base/share/elkswebc.gif" "$dir/"
-    else
-        cp "$base/share/nanox/welcome.htm" "$base/share/nanox/webnx.gif" "$dir/"
-    fi
-    # Resolve common help links when staging each independent package.
-    sed "s|/lib/web/|/lib/$client/|g; s|man web<|man $client<|g" "$base/share/keys.htm" > "$dir/keys.htm"
     cp "$base/man/$client.1" "$dest/lib/man1/"
 done
