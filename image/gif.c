@@ -59,7 +59,7 @@ struct reader {
     /* Colour decoding: canvas size, opacity stride, current stored row. */
     unsigned canvas_width, canvas_height, opacity_stride;
     unsigned row_offset, opacity_offset, dest_row;
-    unsigned char color, identity, skip_row;
+    unsigned char color, identity, skip_row, prefilled;
 };
 
 static int byte_read(struct reader *r)
@@ -340,14 +340,29 @@ static int decode_pixels(struct reader *r, struct ew_gif *out,
                     row_mask >>= 1;
                     if (!row_mask) { row_mask = 128; ++row_byte; }
                 }
-            } else if (!r->skip_row) {
+            } else if (!r->skip_row && !(r->prefilled && index == transparent)) {
                 if (span >= 2 && !((left + x) & 1) && r->identity &&
-                    !out->opacity && !color->mix[index]) {
+                    !color->mix[index]) {
                     unsigned char value = (color->pair[index] >> 4) * 17;
                     unsigned char EW_GIF_FAR *dst = out->pixels + r->row_offset + ((left + x) >> 1);
                     n = span >> 1;
                     span = n << 1;
                     while (n--) *dst++ = value;
+                    /* Pair writes can begin and end inside mask bytes.
+                     * Set only the bits belonging to this visible run. */
+                    if (out->opacity && index != transparent) {
+                        unsigned pos = left + x, remaining = span;
+                        unsigned char EW_GIF_FAR *p =
+                            out->opacity + r->opacity_offset + (pos >> 3);
+                        pos &= 7;
+                        do {
+                            unsigned take = 8 - pos;
+                            if (take > remaining) take = remaining;
+                            *p++ |= (255U >> pos) & (255U << (8 - pos - take));
+                            remaining -= take;
+                            pos = 0;
+                        } while (remaining);
+                    }
                 } else {
                     span = 1;
                     emit_color(r, out, color, left + x, index, index != transparent);
@@ -521,6 +536,18 @@ static int decode(const unsigned char EW_GIF_FAR *data, unsigned length,
         x = r.color && (data[10] & 0x80) && data[11] < colors ?
             nearest(color_workspace->rgb[data[11]][0], color_workspace->rgb[data[11]][1],
                     color_workspace->rgb[data[11]][2]) * 17U : r.color ? 255 : 0;
+        /* A full frame overwrites the entire canvas. Initialise it to the
+         * transparent ink when that ink is solid. Its LZW runs then need
+         * neither pixel stores nor mask writes, even on reduced rows. */
+        r.prefilled = 0;
+        if (r.color && transparent >= 0 && !left && !top &&
+            width == canvas_width && height == canvas_height) {
+            quantize(color_workspace, transparent);
+            if (!color_workspace->mix[transparent]) {
+                x = (color_workspace->pair[transparent] >> 4) * 17U;
+                r.prefilled = 1;
+            }
+        }
         for (i = 0; i < bytes; ++i) out->pixels[i] = (unsigned char)x;
         if (out->opacity)
             for (i = r.color ? r.opacity_stride * out->height : bytes; i--;)

@@ -152,7 +152,7 @@ class ColorGif(unittest.TestCase):
         return pixels, opacity
 
     def test_welcome_logo_fits_one_kib_and_draws_at_native_size(self):
-        data = (ROOT/'share/elkswebc.gif').read_bytes()
+        data = (ROOT/'image/tests/legacy/elkswebc.gif').read_bytes()
         self.assertLessEqual(len(data), 1024)
         pixels, mask = self.decode(data, 640, 200)
         self.assertIsNone(mask)
@@ -182,12 +182,12 @@ class ColorGif(unittest.TestCase):
             self.assertNotIn('data-', tag)
 
     def test_monochrome_logo_preserves_the_colour_silhouette(self):
-        data = (ROOT/'share/elksweb.gif').read_bytes()
+        data = (ROOT/'image/tests/legacy/elksweb.gif').read_bytes()
         self.assertLessEqual(len(data), 1024)
         mono, mask = self.decode(data, 640, 200)
         self.assertIsNone(mask)
         self.assertEqual(set().union(*mono), {0, 15})
-        colour, _ = self.decode((ROOT/'share/elkswebc.gif').read_bytes(), 640, 200)
+        colour, _ = self.decode((ROOT/'image/tests/legacy/elkswebc.gif').read_bytes(), 640, 200)
         self.assertEqual(mono, [[0 if p in (1, 14) else 15 for p in row] for row in colour])
 
     def test_long_runs_across_odd_rows_and_interlace_passes(self):

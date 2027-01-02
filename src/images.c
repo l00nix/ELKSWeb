@@ -473,12 +473,23 @@ void ew_image_draw(const struct ew_run EW_FAR *r, int x, int y, int top, int bot
       unsigned at=screen_x&1, count=last_col-first_col;
       unsigned char pixel;
       if (count>640) count=640;
-      if (cover) memset(opacity,0,80);
-      if (image->width==r->n && !cover) {
+      if (image->width==r->n && (!cover || !(sx&7))) {
         /* Natural width: whole bytes, moved once from far memory. An image
          * at the other nibble phase is the same bytes shifted by four bits. */
         unsigned bytes=(count+at+1)>>1, have=image->stride-(sx>>1);
         unsigned char previous=0, current;
+        /* The mask starts at the first visible pixel, independently of
+         * the destination nibble phase. Ignore padding in the last byte. */
+        if (cover) {
+          unsigned used=(count+7)>>3;
+          unsigned char any=0;
+          cover+=sx>>3;
+          for (col=0;col<used;++col) {
+            opacity[col]=cover[col];
+            any|=opacity[col];
+          }
+          if (!any) goto next_row;
+        }
         source+=sx>>1;
         if (!((sx^at)&1)) for (col=0;col<bytes;++col) bits[col]=source[col];
         else if (at) for (col=0;col<bytes;++col) {
@@ -498,10 +509,13 @@ void ew_image_draw(const struct ew_run EW_FAR *r, int x, int y, int top, int bot
           bits[at>>1]=(source[col]&0xf0)|(source[col+1]>>4);
         if (col<last_col) bits[at>>1]=source[col]&0xf0;
       } else {
-        /* Scaled or transparent: bring the stored row near, then sample. */
+        /* Scaling or an unaligned mask requires resampling. */
         unsigned char stored[320], covered[80];
         for (col=0;col<image->stride && col<320;++col) stored[col]=source[col];
-        if (cover) for (col=0;col<(image->width+7)>>3 && col<80;++col) covered[col]=cover[col];
+        if (cover) {
+          memset(opacity,0,(count+7)>>3);
+          for (col=0;col<(image->width+7)>>3 && col<80;++col) covered[col]=cover[col];
+        }
         for (col=0;col<count;++col,++at) {
         pixel=stored[sx>>1];
         pixel=sx&1 ? pixel&15 : pixel>>4;

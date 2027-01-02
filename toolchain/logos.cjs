@@ -32,23 +32,10 @@ for (let y = 0; y < height; ++y) {
         pixels[y * width + x] = blue > gold ? 1 : 2;
     }
 }
-function save(name, palette, indices) {
-    const bytes = Buffer.alloc(16384);
-    const writer = new GifWriter(bytes, width, height, {palette});
-    writer.addFrame(0, 0, width, height, indices);
-    fs.writeFileSync(path.join(root, 'share', name), bytes.subarray(0, writer.end()));
-}
-
-save('elksweb.gif', [0xffffff, 0], pixels.map(p => p ? 1 : 0));
-
-// Give the yellow a one-pixel ochre keyline for contrast on white. The
-// edge index is distinct from yellow so the outline never spreads.
-const nearby = [-width - 1, -width, -width + 1, -1, 1, width - 1, width, width + 1];
-for (let y = 1; y < height - 1; ++y) {
-    for (let x = 1; x < width - 1; ++x) {
-        const i = y * width + x;
-        if (!pixels[i] && nearby.some(offset => pixels[i + offset] === 2))
-            pixels[i] = 3;
-    }
-}
-save('elkswebc.gif', [0xffffff, 0x0000aa, 0xffff55, 0xaa5500], pixels);
+// A single transparent wordmark for every console adapter.
+const bytes = Buffer.alloc(16384);
+const writer = new GifWriter(bytes, width, height,
+    {palette: [0xffffff, 0x0000aa, 0, 0xaa5500]});
+writer.addFrame(0, 0, width, height, pixels, {transparent: 0});
+fs.writeFileSync(path.join(root, 'share', 'elksweb.gif'),
+                 bytes.subarray(0, writer.end()));

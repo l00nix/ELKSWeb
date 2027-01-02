@@ -504,6 +504,8 @@ void ew_row4(int x, int y, const unsigned char *line, const unsigned char *mask,
                 phase=(x+i)&7;
                 take=8-phase;
                 if (take>(unsigned)width-i) take=width-i;
+                /* A screen-aligned group has exactly one coverage byte. */
+                if (mask && !phase && !(i&7) && !mask[i>>3]) continue;
                 bits=cover=0;
                 for (n=0; n<take; ++n) {
                     unsigned at=i+n+(x&1);
