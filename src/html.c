@@ -1653,10 +1653,12 @@ static void parse_document(const char *base, int plain_mode) {
         unsigned len, alt_len, natural_width = 16, natural_height = 16;
         int has_width, has_height, ismap;
 #ifndef ELKSWEB_NANOX
-        int local = base_url && (base_url[0] == '/' || !strncmp(base_url, "file:", 5));
-        /* Local pages can supply a colour logo. Choose before resolution so
+        int adaptive = base_url && (base_url[0] == '/' ||
+            !strncmp(base_url, "file:", 5) ||
+            !strncmp(base_url, EW_HOME_URL, sizeof(EW_HOME_URL)-1));
+        /* Local and hosted browser pages can supply a colour logo. Choose before resolution so
          * layout, cache lookup and loading all use just one image. */
-        if (!ew_color || ew_color == EW_COLOR_CGA_GRAY || !local ||
+        if (!ew_color || ew_color == EW_COLOR_CGA_GRAY || !adaptive ||
             !attr(tag, "data-color-src", value, sizeof(value)) || !value[0])
 #endif
           attr(tag, "src", value, sizeof(value));
@@ -1682,8 +1684,8 @@ static void parse_document(const char *base, int plain_mode) {
           width = atoi(value);
 #ifndef ELKSWEB_NANOX
         /* On a 4:3 EGA display pixels are 48/35 as tall as they are wide.
-         * Let a local page opt in without rescaling other images. */
-        if (!local || ew_screen_height != 350 ||
+         * Let browser pages opt in without rescaling other images. */
+        if (!adaptive || ew_screen_height != 350 ||
             !attr(tag, "data-ega-height", value, sizeof(value)) || !value[0])
 #endif
           attr(tag, "height", value, sizeof(value));

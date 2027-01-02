@@ -102,6 +102,8 @@ class Core(unittest.TestCase):
             if rows==350:
                 self.assertEqual(sizes(demo,b'file:///lib/web/color.htm'),[(160,39),(288,36)])
                 self.assertEqual(sizes(welcome,b'http://host/a.htm'),[(160,54)])
+                self.assertEqual(sizes(welcome,b'http://elksweb.8088retro.com/web/'),[(160,39)])
+                self.assertEqual(sizes(welcome,b'http://elksweb.8088retro.com/webnx/'),[(160,54)])
                 self.assertEqual(sizes(b'<img src="x" width="160" height="54">',b'/a.htm'),[(160,54)])
 
     def test_welcome_logo_follows_display_mode(self):
@@ -117,6 +119,9 @@ class Core(unittest.TestCase):
             expected=b'/lib/web/elkswebc.gif' if mode in (1,3) else b'/lib/web/elksweb.gif'
             self.assertEqual(image_urls((HERE.parent/'share/color.htm').read_bytes(),
                                         b'/lib/web/color.htm'),[expected,b'/lib/web/chart.gif'])
+            origin=b'http://elksweb.8088retro.com/web/'
+            self.assertEqual(image_urls(page.replace(b'/lib/web/',b''),origin),
+                             [origin+expected.split(b'/')[-1]])
             for prefix in (b'',b'file:',b'file://'):
                 self.assertEqual(image_urls(page,prefix+b'/lib/web/welcome.htm'),[prefix+expected if prefix==b'file://' else expected])
         color.value=1
