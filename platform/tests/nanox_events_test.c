@@ -26,7 +26,8 @@ void GrGetScreenInfo(GR_SCREEN_INFO *info)
     info->pixtype = MWPF_PALETTE;
 }
 GR_GC_ID GrNewGC(void) { return 1; }
-void GrSetGCUseBackground(GR_GC_ID gc, GR_BOOL use) { (void)gc; assert(!use); gc_ready = 1; }
+void GrSetGCUseBackground(GR_GC_ID gc, GR_BOOL use) { (void)gc; if (!use) gc_ready = 1; else assert(gc_ready); }
+void GrSetGCBackground(GR_GC_ID gc, GR_COLOR color) { (void)gc; (void)color; assert(gc_ready); }
 GR_WINDOW_ID GrNewWindowEx(GR_WM_PROPS flags, const char *title, GR_WINDOW_ID parent,
                           GR_COORD x, GR_COORD y, GR_SIZE w, GR_SIZE h, GR_COLOR bg)
 {
