@@ -1652,18 +1652,7 @@ static void parse_document(const char *base, int plain_mode) {
         int width = 16, height = 16, image_index;
         unsigned len, alt_len, natural_width = 16, natural_height = 16;
         int has_width, has_height, ismap;
-#ifndef ELKSWEB_NANOX
-        int adaptive = base_url && (base_url[0] == '/' ||
-            !strncmp(base_url, "file:", 5) ||
-            !strncmp(base_url, EW_HOME_URL, sizeof(EW_HOME_URL)-1));
-        /* Resolve only one URL. Blue/yellow CGA uses the two-ink art.
-         * Local pages may also provide a colour alternative to src. */
-        if (!adaptive ||
-            !attr(tag, !ew_color || ew_color == EW_COLOR_CGA_GRAY ?
-                  "data-mono-src" : "data-color-src", value, sizeof(value)) ||
-            !value[0])
-#endif
-          attr(tag, "src", value, sizeof(value));
+        attr(tag, "src", value, sizeof(value));
         if (!value[0] ||
             ew_resolve_url(base_url, value, resolved, sizeof(resolved)))
           continue;
@@ -1684,13 +1673,7 @@ static void parse_document(const char *base, int plain_mode) {
         has_width = !!value[0];
         if (has_width)
           width = atoi(value);
-#ifndef ELKSWEB_NANOX
-        /* On a 4:3 EGA display pixels are 48/35 as tall as they are wide.
-         * Let browser pages opt in without rescaling other images. */
-        if (!adaptive || ew_screen_height != 350 ||
-            !attr(tag, "data-ega-height", value, sizeof(value)) || !value[0])
-#endif
-          attr(tag, "height", value, sizeof(value));
+        attr(tag, "height", value, sizeof(value));
         has_height = !!value[0];
         if (has_height)
           height = atoi(value);
