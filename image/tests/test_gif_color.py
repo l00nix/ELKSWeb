@@ -160,10 +160,26 @@ class ColorGif(unittest.TestCase):
         self.assertEqual(set().union(*pixels), {1, 6, 14, 15})
         self.assertEqual({p for row in pixels for p in row[:37]}, {6, 14, 15})
         self.assertEqual({p for row in pixels for p in row[110:]}, {6, 14, 15})
+
+    def test_transparent_welcome_candidates(self):
+        from PIL import Image
+        for label, inks in [('B', {1, 6, 14}), ('C', {1, 6}), ('D', {0, 1})]:
+            folder = ROOT/'artwork'/'dev18'/label
+            data = (folder/'elksweb.gif').read_bytes()
+            self.assertLessEqual(len(data), 1024)
+            pixels, mask = self.decode(data, 640, 200)
+            self.assertEqual((len(pixels[0]), len(pixels)), (160, 54))
+            self.assertIsNotNone(mask)
+            source = Image.open(io.BytesIO(data)).convert('RGBA')
+            self.assertEqual([v for row in mask for v in row],
+                             [bool(a) for a in source.getchannel('A').tobytes()])
+            self.assertEqual({p for row, opaque in zip(pixels, mask)
+                              for p, use in zip(row, opaque) if use}, inks)
         for page in ('welcome.htm', 'color.htm'):
             tag = next(line for line in (ROOT/'share'/page).read_text().splitlines()
-                       if 'elkswebc.gif' in line)
+                       if 'elksweb.gif' in line)
             self.assertIn('width="160" height="54"', tag)
+            self.assertNotIn('data-', tag)
 
     def test_monochrome_logo_preserves_the_colour_silhouette(self):
         data = (ROOT/'share/elksweb.gif').read_bytes()
